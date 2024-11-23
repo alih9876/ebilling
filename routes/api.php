@@ -2,6 +2,19 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+
+
+use App\Http\Controllers\MeterReadingController;
+
+use App\Http\Controllers\HouseController;
+
+Route::get('/houses', [HouseController::class, 'index']);
+
+
+Route::post('/meter-readings', [MeterReadingController::class, 'store']);
+
+
 
 /*
 |--------------------------------------------------------------------------
@@ -17,3 +30,6 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+
+Route::post('/login', [AuthController::class, 'login']);
