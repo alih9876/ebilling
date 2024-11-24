@@ -118,7 +118,7 @@ class MeterReadingController extends Controller
         $validatedData = $request->validate([
         'user_id' => 'required|exists:users,id',
         'house_id' => 'required', 
-        'image' => 'required|image|mimes:jpeg,png,jpg|max:50124',
+        'image' => 'required|image|mimes:jpeg,png,jpg',
         'month' => 'required|integer|between:1,12',
         'year' => 'required|integer|min:2000',
     ]);
