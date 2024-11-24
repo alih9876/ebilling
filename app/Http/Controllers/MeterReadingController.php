@@ -70,6 +70,7 @@ class MeterReadingController extends Controller
                 ->update([
                     'CurrReading' => round($record->ocr_reading),
                     'IsCommitted' => 0,
+                    'auto_reading' => 1,
                 ]);
             } else {
         // Check the most recent entry for the same HouseID
@@ -97,6 +98,7 @@ class MeterReadingController extends Controller
                     'CurrReading' => round($record->ocr_reading),
                     'PrevReading' => round($prevReading),
                     'IsCommitted' => 0,
+                    'auto_reading' => 1,
                 ]);
             }
             $record->synced = 1;
