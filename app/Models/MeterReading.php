@@ -15,5 +15,8 @@ class MeterReading extends Model
         'house_id',
         'month',
         'year',
+        'status',
+        'ocr_reading',
+        'meter_type'
     ];
 }
