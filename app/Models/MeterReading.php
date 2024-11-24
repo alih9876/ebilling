@@ -17,7 +17,10 @@ class MeterReading extends Model
         'year',
         'status',
         'ocr_reading',
-        'meter_type'
+        'meter_type',
+        'reading_date_time',
+        'synced',
+        'synced_on'
     ];
 
     public function user()
