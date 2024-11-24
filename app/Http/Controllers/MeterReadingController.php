@@ -16,6 +16,7 @@ class MeterReadingController extends Controller
 				"month_year" => 'Oct-24',
 				"meter_type" => 'Digital',
 				"reading" => '12345.6',
+				'reading_by' => 'M. Umair'
 			],
 			[
 				"image" => asset('meter-reading.jpg'),
@@ -24,6 +25,7 @@ class MeterReadingController extends Controller
 				"month_year" => 'Oct-24',
 				"meter_type" => 'Digital',
 				"reading" => '12345.6',
+				'reading_by' => 'M. Umair'
 			],
 			[
 				"image" => asset('meter-reading.jpg'),
@@ -32,6 +34,7 @@ class MeterReadingController extends Controller
 				"month_year" => 'Oct-24',
 				"meter_type" => 'Digital',
 				"reading" => '12345.6',
+				'reading_by' => 'M. Umair'
 			],
 			[
 				"image" => asset('meter-reading.jpg'),
@@ -40,6 +43,7 @@ class MeterReadingController extends Controller
 				"month_year" => 'Oct-24',
 				"meter_type" => 'Digital',
 				"reading" => '12345.6',
+				'reading_by' => 'M. Umair'
 			],
 			[
 				"image" => asset('meter-reading.jpg'),
@@ -48,6 +52,7 @@ class MeterReadingController extends Controller
 				"month_year" => 'Oct-24',
 				"meter_type" => 'Digital',
 				"reading" => '12345.6',
+				'reading_by' => 'M. Umair'
 			],
 
 		];
