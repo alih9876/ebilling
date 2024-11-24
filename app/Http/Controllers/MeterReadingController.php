@@ -57,6 +57,10 @@ class MeterReadingController extends Controller
             else if($record->year == 2025){
                 $yearID = 16;
             }
+
+            $imageUrl = asset($record->image);
+
+
             $existingRecord = DB::connection('sqlsrv')->table('MonthlyReading')
             ->where('MonthID', $record->month)
             ->where('YearID', $yearID)
@@ -71,6 +75,7 @@ class MeterReadingController extends Controller
                     'CurrReading' => round($record->ocr_reading),
                     'IsCommitted' => 0,
                     'auto_reading' => 1,
+                    'image' => $image
                 ]);
             } else {
         // Check the most recent entry for the same HouseID
@@ -99,6 +104,7 @@ class MeterReadingController extends Controller
                     'PrevReading' => round($prevReading),
                     'IsCommitted' => 0,
                     'auto_reading' => 1,
+                    'image' => $image
                 ]);
             }
             $record->synced = 1;
