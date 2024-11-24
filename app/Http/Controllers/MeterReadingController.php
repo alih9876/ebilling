@@ -79,16 +79,24 @@ class MeterReadingController extends Controller
 
                 $prevReading = $latestEntry ? $latestEntry->CurrReading : 0;
 
+                // Get ResID from House table
+                $resID = DB::connection('sqlsrv')->table('House')
+                ->where('HouseID', $record->house_id)
+                ->value('ResID'); 
+
+                $resID = $resID ?? 0; 
+
         // Insert a new record
                 DB::connection('sqlsrv')->table('MonthlyReading')
                 ->insert([
-                'MonthID' => $record->month, 
-                'YearID' => $yearID,
-                'HouseID' => $record->house_id,
-                'CurrReading' => round($record->ocr_reading),
-                'PrevReading' => round($prevReading),
-                'IsCommitted' => 0,
-            ]);
+                    'MonthID' => $record->month, 
+                    'YearID' => $yearID,
+                    'ResID' => $resID,
+                    'HouseID' => $record->house_id,
+                    'CurrReading' => round($record->ocr_reading),
+                    'PrevReading' => round($prevReading),
+                    'IsCommitted' => 0,
+                ]);
             }
         }
 
