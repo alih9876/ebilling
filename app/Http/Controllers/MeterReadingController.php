@@ -7,6 +7,44 @@ use App\Models\MeterReading;
 
 class MeterReadingController extends Controller
 {
+	public function get_readings(Request $request) {
+		$meterReadings = [
+			[
+				"image" => asset('meter-reading.jpg'),
+				"reading_date_time" => '15 Nov 2024 9:45 AM',
+				"house" => 'D-04',
+				"month_year" => 'Oct-24',
+			],
+			[
+				"image" => asset('meter-reading.jpg'),
+				"reading_date_time" => '16 Nov 2024 9:45 AM',
+				"house" => 'D-04',
+				"month_year" => 'Oct-24',
+			],
+			[
+				"image" => asset('meter-reading.jpg'),
+				"reading_date_time" => '17 Nov 2024 9:45 AM',
+				"house" => 'D-07',
+				"month_year" => 'Oct-24',
+			],
+			[
+				"image" => asset('meter-reading.jpg'),
+				"reading_date_time" => '18 Nov 2024 9:45 AM',
+				"house" => 'D-06',
+				"month_year" => 'Oct-24',
+			],
+			[
+				"image" => asset('meter-reading.jpg'),
+				"reading_date_time" => '19 Nov 2024 9:45 AM',
+				"house" => 'D-05',
+				"month_year" => 'Oct-24',
+			],
+
+		];
+		return response()->json([
+            'data' => $meterReadings,
+        ], 201);
+	}
     public function store(Request $request)
     {
     	// exit;
