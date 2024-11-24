@@ -13,7 +13,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->call('App\Http\Controllers\MeterReadingController@call_reading_api')->everyTwoMinutes()->emailOutputOnFailure('nouman.hmnt@gmail.com');
-    }
+    $schedule->call('App\Http\Controllers\MeterReadingController@update_reading_to_sql_server')->everyFiveMinutes()->emailOutputOnFailure('nouman.hmnt@gmail.com');
+}
 
     /**
      * Register the commands for the application.
