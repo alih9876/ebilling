@@ -10,57 +10,32 @@ use Illuminate\Support\Facades\Http;
 class MeterReadingController extends Controller
 {
 	public function get_readings(Request $request) {
-		$meterReadings = [
-			[
-				"image" => asset('meter-reading.jpg'),
-				"reading_date_time" => '15 Nov 2024 9:45 AM',
-				"house" => 'D-04',
-				"month_year" => 'Oct-24',
-				"meter_type" => 'Digital',
-				"reading" => '12345.6',
-				'reading_by' => 'M. Umair'
-			],
-			[
-				"image" => asset('meter-reading.jpg'),
-				"reading_date_time" => '16 Nov 2024 9:45 AM',
-				"house" => 'D-04',
-				"month_year" => 'Oct-24',
-				"meter_type" => 'Digital',
-				"reading" => '12345.6',
-				'reading_by' => 'M. Umair'
-			],
-			[
-				"image" => asset('meter-reading.jpg'),
-				"reading_date_time" => '17 Nov 2024 9:45 AM',
-				"house" => 'D-07',
-				"month_year" => 'Oct-24',
-				"meter_type" => 'Digital',
-				"reading" => '12345.6',
-				'reading_by' => 'M. Umair'
-			],
-			[
-				"image" => asset('meter-reading.jpg'),
-				"reading_date_time" => '18 Nov 2024 9:45 AM',
-				"house" => 'D-06',
-				"month_year" => 'Oct-24',
-				"meter_type" => 'Digital',
-				"reading" => '12345.6',
-				'reading_by' => 'M. Umair'
-			],
-			[
-				"image" => asset('meter-reading.jpg'),
-				"reading_date_time" => '19 Nov 2024 9:45 AM',
-				"house" => 'D-05',
-				"month_year" => 'Oct-24',
-				"meter_type" => 'Digital',
-				"reading" => '12345.6',
-				'reading_by' => 'M. Umair'
-			],
+        $meterReadings = MeterReading::latest() // Fetch latest readings
+        ->paginate(50);
 
-		];
-		return response()->json([
-            'data' => $meterReadings,
-        ], 201);
+		// Format data as per your requirements
+    $formattedReadings = $meterReadings->map(function ($reading) {
+        return [
+            "image" => asset($reading->image ?? 'default-meter-reading.jpg'), // Replace with default if no image
+            "reading_date_time" => $reading->reading_date_time->format('d M Y h:i A'), // Adjust date formatting
+            "house" => $reading->house->name ?? 'Unknown House', // Assuming house is a related model
+            "month_year" => $reading->created_at->format('M-y'), // Month-Year format
+            "meter_type" => $reading->meter_type,
+            "reading" => $reading->reading,
+            "reading_by" => $reading->reading_by,
+        ];
+    });
+
+    // Return paginated response with formatted data
+    return response()->json([
+        'data' => $formattedReadings,
+        'pagination' => [
+            'total' => $meterReadings->total(),
+            'per_page' => $meterReadings->perPage(),
+            'current_page' => $meterReadings->currentPage(),
+            'last_page' => $meterReadings->lastPage(),
+        ]
+    ]);
 	}
 	public function call_reading_api()
 {
@@ -118,6 +93,7 @@ class MeterReadingController extends Controller
         $validatedData = $request->validate([
         'user_id' => 'required|exists:users,id',
         'house_id' => 'required', 
+        'reading_date_time' => 'required', 
         'image' => 'required|image|mimes:jpeg,png,jpg',
         'month' => 'required|integer|between:1,12',
         'year' => 'required|integer|min:2000',
@@ -132,6 +108,7 @@ class MeterReadingController extends Controller
             'house_id' => $request->house_id,
             'image' => $imagePath,
             'month' => $request->month,
+            'reading_date_time' => $request->reading_date_time,
             'year' => $request->year,
         ]);
 
