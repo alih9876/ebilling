@@ -101,6 +101,7 @@ class MeterReadingController extends Controller
             }
             $record->synced = 1;
             $record->synced_on = Carbon::now();
+            $record->save();
         }
 
         return response()->json(['message' => 'Reading updated to SQL Server']);
