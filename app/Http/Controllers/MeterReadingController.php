@@ -83,7 +83,7 @@ class MeterReadingController extends Controller
                 // Get ResID from House table
                 $resID = DB::connection('sqlsrv')->table('House')
                 ->where('HouseID', $record->house_id)
-                ->value('ResID'); 
+                ->value('AllottedTo'); 
 
                 $resID = $resID ?? 0; 
 
