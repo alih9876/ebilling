@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class MeterReadingController extends Controller
 {
@@ -98,6 +99,8 @@ class MeterReadingController extends Controller
                     'IsCommitted' => 0,
                 ]);
             }
+            $record->synced = 1;
+            $record->synced_on = Carbon::now();
         }
 
         return response()->json(['message' => 'Reading updated to SQL Server']);
