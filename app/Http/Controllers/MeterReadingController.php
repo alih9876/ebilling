@@ -19,13 +19,13 @@ class MeterReadingController extends Controller
 		// Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
             return [
-            "image" => asset($reading->image ?? 'default-meter-reading.jpg'), // Replace with default if no image
-            "reading_date_time" => $reading->reading_date_time->format('d M Y h:i A'), // Adjust date formatting
-            "house" => $reading->house->name ?? 'Unknown House', // Assuming house is a related model
-            "month_year" => $reading->created_at->format('M-y'), // Month-Year format
+            "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+            "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+            "house" => $reading->house->name ?? 'NA', // Assuming house is a related model
+            "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
             "meter_type" => $reading->meter_type,
-            "reading" => $reading->reading,
-            "reading_by" => $reading->reading_by,
+            "reading" => $reading->ocr_reading,
+            // "reading_by" => $reading->reading_by,
         ];
     });
 
@@ -40,6 +40,43 @@ class MeterReadingController extends Controller
             ]
         ]);
     }
+
+
+public function getReadingsJson(Request $request)
+{
+    try {
+        // Fetch data using the MeterReading model
+        $recordsToSync = MeterReading::where('status', 1)
+        ->where('synced', 0)
+        ->whereNotNull('ocr_reading')
+        ->get();
+
+        $formattedReadings = [];
+
+        foreach ($recordsToSync as $record) {
+            $image = asset('storage/'.$record->image);
+            $r = [
+                'HouseID' => $record->house_id,
+                'Month' => $record->month,
+                'Year' => $record->year,
+                'CurrReading' => round($record->ocr_reading),
+                'Image' => $record->image ? asset('storage/' . $record->image) : null,
+            ];
+            $formattedReadings[] = $r;
+
+}
+
+        // Return JSON response
+        return response()->json( $formattedReadings, 200);
+    } catch (\Exception $e) {
+        // Handle exceptions and return error response
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+}
+
     public function update_reading_to_sql_server(Request $request)
     {
         $recordsToSync = MeterReading::where('status', 1)
@@ -58,7 +95,7 @@ class MeterReadingController extends Controller
                 $yearID = 16;
             }
 
-            $imageUrl = asset($record->image);
+            $image = asset('storage/'.$record->image);
 
 
             $existingRecord = DB::connection('sqlsrv')->table('MonthlyReading')
