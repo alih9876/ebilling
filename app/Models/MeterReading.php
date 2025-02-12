@@ -11,8 +11,8 @@ class MeterReading extends Model
 
     protected $fillable = [
         'user_id',
-        'image',
         'house_id',
+        'image',
         'month',
         'year',
         'status',
@@ -20,11 +20,19 @@ class MeterReading extends Model
         'meter_type',
         'reading_date_time',
         'synced',
-        'synced_on'
+        'synced_on',
+        'created_at',
+        'updated_at'
     ];
 
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    public function house()
+    {
+        return $this->belongsTo(House::class, 'house_id');
+    }
+
 }

@@ -221,7 +221,7 @@ public function store(Request $request)
     $meterReading = MeterReading::create([
         'user_id' => $request->user_id,
         'house_id' => $request->house_id,
-        'image' => $imagePath,
+        'image' => asset($imagePath ? 'storage/'.$imagePath : 'default-meter-reading.jpg'),
         'month' => $request->month,
         'reading_date_time' => $request->reading_date_time,
         'year' => $request->year,

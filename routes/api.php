@@ -8,7 +8,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MeterReadingController;
 
 use App\Http\Controllers\HouseController;
+use App\Http\Controllers\DashboardController;
 
+Route::post('/login', [AuthController::class, 'login'])->name('login');
 Route::get('/houses', [HouseController::class, 'index']);
 
 
@@ -22,5 +24,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
+Route::middleware(['auth:sanctum'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+});
 
-Route::post('/login', [AuthController::class, 'login']);
