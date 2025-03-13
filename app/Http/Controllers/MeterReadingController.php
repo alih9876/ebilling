@@ -13,31 +13,25 @@ use Carbon\Carbon;
 class MeterReadingController extends Controller
 {
 	public function get_readings(Request $request) {
-        $meterReadings = MeterReading::latest() // Fetch latest readings
-        ->paginate(50);
+        $meterReadings = MeterReading::where('user_id', auth()->id())->get();
 
-		// Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
-            return [
-            "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
-            "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
-            "house" => $reading->house->name ?? 'NA', // Assuming house is a related model
-            "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
-            "meter_type" => $reading->meter_type,
-            "reading" => $reading->ocr_reading,
-            // "reading_by" => $reading->reading_by,
-        ];
-    });
+                    return [
+                    "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+                    "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+                    "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
+                    "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
+                    "meter_type" => $reading->meter_type,
+                    "reading" => $reading->ocr_reading,
+                    "status" => $reading->status,
+                    "synced" => $reading->synced,
+                    // "reading_by" => $reading->reading_by,
+                ];
+            });
 
-    // Return paginated response with formatted data
         return response()->json([
+            'message' => 'Meter readings fetched successfully.',
             'data' => $formattedReadings,
-            'pagination' => [
-                'total' => $meterReadings->total(),
-                'per_page' => $meterReadings->perPage(),
-                'current_page' => $meterReadings->currentPage(),
-                'last_page' => $meterReadings->lastPage(),
-            ]
         ]);
     }
 
@@ -237,3 +231,31 @@ public function store(Request $request)
     ], 201);
 }
 }
+// public function get_readings(Request $request) {
+//     $meterReadings = MeterReading::latest() // Fetch latest readings
+//     ->paginate(50);
+    
+//     // Format data as per your requirements
+//     $formattedReadings = $meterReadings->map(function ($reading) {
+//         return [
+//         "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+//         "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+//         "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
+//         "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
+//         "meter_type" => $reading->meter_type,
+//         "reading" => $reading->ocr_reading,
+//         // "reading_by" => $reading->reading_by,
+//     ];
+// });
+
+// // Return paginated response with formatted data
+//     return response()->json([
+//         'data' => $formattedReadings,
+//         'pagination' => [
+//             'total' => $meterReadings->total(),
+//             'per_page' => $meterReadings->perPage(),
+//             'current_page' => $meterReadings->currentPage(),
+//             'last_page' => $meterReadings->lastPage(),
+//         ]
+//     ]);
+// }
