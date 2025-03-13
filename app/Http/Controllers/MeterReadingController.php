@@ -174,7 +174,6 @@ public function getReadingsJson(Request $request)
             // Check if the API call was successful
             if ($response->successful()) {
                 $data = $response->json();
-
                 // Update the meter reading record
                 $reading->update([
                     'ocr_reading' => $data['detected_digits'] ?? null,
@@ -193,6 +192,9 @@ public function getReadingsJson(Request $request)
             Log::error("Error processing reading ID: " . $reading->id, [
                 'message' => $e->getMessage()
             ]);
+            $reading->update([
+                    'status' => 2, // Mark as unprocessed
+                ]);
         }
     }
 
