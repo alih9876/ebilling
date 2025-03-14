@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LogEntry;
 use Illuminate\Http\Request;
 use App\Models\MeterReading;
 use Illuminate\Support\Facades\Log;
@@ -117,6 +118,11 @@ public function getReadingsJson(Request $request)
                     'auto_reading' => 1,
                     'image' => $image
                 ]);
+                LogEntry::create([
+                    'job_name' => 'update_reading_to_sql_server',
+                    'response' => "Reading ID " . $record->id . " updated successfully.",
+                    'status' => 1
+                ]);
             } else {
         // Check the most recent entry for the same HouseID
                 $latestEntry = DB::connection('sqlsrv')->table('MonthlyReading')
@@ -146,6 +152,12 @@ public function getReadingsJson(Request $request)
                     'auto_reading' => 1,
                     'image' => $image
                 ]);
+
+                LogEntry::create([
+                    'job_name' => 'update_reading_to_sql_server',
+                    'response' => "Reading ID " . $record->id . " inserted successfully.",
+                    'status' => 1
+                ]);
             }
             $record->synced = 1;
             $record->synced_on = Carbon::now();
@@ -159,6 +171,19 @@ public function getReadingsJson(Request $request)
     {
     // Fetch readings with status 0
         $meterReadings = MeterReading::where('status', 0)->limit(1)->orderby('id')->get();
+        
+        if ($meterReadings->isEmpty()) {
+            Log::warning("No meter readings found with status 0.");
+            LogEntry::create([
+                'job_name' => 'call_reading_api',
+                'response' => "No meter readings found to process.",
+                'status' => 0
+            ]);
+            dd("No meter readings found.");
+            return response()->json([
+                'message' => 'No meter readings found.',
+            ]);
+        }
 
         foreach ($meterReadings as $reading) {
             try {
@@ -166,14 +191,17 @@ public function getReadingsJson(Request $request)
             $filePath = storage_path('app/public/' . $reading->image); // Adjust the path as needed
             if (!file_exists($filePath)) {
                 Log::warning("File not found: " . $filePath);
+                LogEntry::create([
+                    'job_name' => 'call_reading_api',
+                    'response' => "File not found: " . $filePath,
+                    'status' => 0
+                ]);
                 continue;
             }
-
             // Call the external API
             $response = Http::withoutVerifying()
             ->attach('file', file_get_contents($filePath), basename($filePath))
             ->post('https://ebilling.scrollnshop.pk/upload');
-
             // Check if the API call was successful
             if ($response->successful()) {
                 $data = $response->json();
@@ -184,17 +212,39 @@ public function getReadingsJson(Request $request)
                     'meter_type' => $data['meter_type'] ?? null,
                     'status' => 1, // Mark as processed
                 ]);
-
+                
                 Log::info("Meter reading updated successfully for ID: " . $reading->id);
+
+                    // Log success in the database
+                LogEntry::create([
+                        'job_name' => 'call_reading_api',
+                        'response' => "Reading ID " . $reading->id . " processed successfully.",
+                        'status' => 1
+                    ]);
+                    
             } else {
                 Log::error("Failed to process API for reading ID: " . $reading->id, [
                     'response' => $response->body()
+                ]);
+
+                // Log failure in the database
+                LogEntry::create([
+                    'job_name' => 'call_reading_api',
+                    'response' => "API call failed for reading ID: " . $reading->id . " - " . $response->body(),
+                    'status' => 0
                 ]);
             }
         } catch (\Exception $e) {
             // Log any exceptions
             Log::error("Error processing reading ID: " . $reading->id, [
                 'message' => $e->getMessage()
+            ]);
+
+              // Log exception in the database
+              LogEntry::create([
+                'job_name' => 'call_reading_api',
+                'response' => "Exception for reading ID: " . $reading->id . " - " . $e->getMessage(),
+                'status' => 0
             ]);
         }
     }

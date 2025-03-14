@@ -8,4 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class LogEntry extends Model
 {
     use HasFactory;
+    
+    protected $table = 'logs';
+    protected $fillable = ['job_name', 'response', 'status'];
 }
