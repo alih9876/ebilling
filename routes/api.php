@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/dashboard-filter', [DashboardController::class, 'filter']);
     Route::get('/get-readings', [MeterReadingController::class, 'get_readings']);
 
 });

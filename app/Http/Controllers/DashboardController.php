@@ -84,5 +84,77 @@ class DashboardController extends Controller
         return response()->json($result_array);
     }
     
+    public function filter(Request $request) {
+        $result_array = array();
+        $meterReadingArray = array();
+    
+        $filterType = $request->filter;
+    
+        // Ensure the filter type is for a month
+        if (!str_starts_with($filterType, 'month_')) {
+            return response()->json(['error' => 'Invalid filter type'], 400);
+        }
+    
+        $month = intval(explode('_', $filterType)[1]); // Extract the month from the filter type
+        $currentDate = Carbon::now();
+        $currentYear = $currentDate->year;
+        $currentMonth = $currentDate->month;
+    
+        // If the selected month is in the future, use the previous year
+        $year = ($month > $currentMonth) ? $currentYear - 1 : $currentYear;
+    
+        $totalMWHouses = House::where('colony', 'HMC - I')->count();
+        $totalFWHouses = House::where('colony', 'HMC - II')->count();
+        $totalHousesCount = $totalMWHouses + $totalFWHouses;
+    
+        // Filter meter readings based on the selected month and year
+        $meterReadings = MeterReading::where('month', $month)
+                                     ->where('year', $year)
+                                     ->get();
+    
+        // Get count based on colony
+        $meterReadingsByColony = MeterReading::select('houses.colony', DB::raw('count(meter_readings.id) as total_readings'))
+            ->join('houses', 'houses.id', '=', 'meter_readings.house_id')
+            ->where('month', $month)
+            ->where('year', $year)
+            ->groupBy('houses.colony')
+            ->get();
+    
+        $totalMWReadings = $meterReadingsByColony->where('colony', 'HMC - I')->first()->total_readings ?? 0;
+        $totalFWReadings = $meterReadingsByColony->where('colony', 'HMC - II')->first()->total_readings ?? 0;
+        $totalReadings = $totalMWReadings + $totalFWReadings;
+    
+        // Format the filtered readings
+        foreach ($meterReadings as $value) {
+            $syncedOn = $value->synced_on ? Carbon::parse($value->synced_on)->format('d M Y h:i A') : null;
+            $image = asset($value->image ? 'storage/' . $value->image : 'default-meter-reading.jpg');
+    
+            $meterReadingArray[] = [
+                'id' => $value->id,
+                'house_id' => $value->house_id,
+                'image' => $image,
+                "meter_type" => $value->meter_type,
+                'month_number' => $value->month,
+                "month_year" => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
+                "reading_date_time" => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
+                'is_synced' => $value->synced,
+                'Current_OCR_Reading' => round($value->ocr_reading),
+                "synced_on" => $syncedOn
+            ];
+        }
+    
+        $result_array = [
+            'totalMWHouses' => $totalMWHouses,
+            'totalFWHouses' => $totalFWHouses,
+            'totalHouses' => $totalHousesCount,
+            'totalMWReadings' => $totalMWReadings,
+            'totalFWReadings' => $totalFWReadings,
+            'totalReadings' => $totalReadings,
+            'meterReadings' => $meterReadingArray,
+        ];
+    
+        return response()->json($result_array);
+    }
+    
     
 }
