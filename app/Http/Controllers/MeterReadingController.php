@@ -179,7 +179,6 @@ public function getReadingsJson(Request $request)
                 'response' => "No meter readings found to process.",
                 'status' => 0
             ]);
-            dd("No meter readings found.");
             return response()->json([
                 'message' => 'No meter readings found.',
             ]);
@@ -191,9 +190,10 @@ public function getReadingsJson(Request $request)
             $filePath = storage_path('app/public/' . $reading->image); // Adjust the path as needed
             if (!file_exists($filePath)) {
                 Log::warning("File not found: " . $filePath);
+                $fileName = basename($filePath);
                 LogEntry::create([
                     'job_name' => 'call_reading_api',
-                    'response' => "File not found: " . $filePath,
+                    'response' => "File not found: " . $fileName,
                     'status' => 0
                 ]);
                 continue;
@@ -218,7 +218,7 @@ public function getReadingsJson(Request $request)
                     // Log success in the database
                 LogEntry::create([
                         'job_name' => 'call_reading_api',
-                        'response' => "Reading ID " . $reading->id . " processed successfully.",
+                        'response' => ("Data Processed Successfully: " .$response->body()),
                         'status' => 1
                     ]);
                     
