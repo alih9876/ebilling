@@ -252,4 +252,20 @@ class DashboardController extends Controller
 
         return response()->json($result_array);
     }
+
+
+public function deleteLogs(Request $request , $id)
+    {
+        
+        $log = LogEntry::find($id);
+        if ($log) {
+            $log->delete();
+            return response()->json(['message' => 'Log deleted successfully']);
+        } else {
+            return response()->json(['error' => 'Log not found'], 404);
+        }
+    }
+
+    
+
 }
