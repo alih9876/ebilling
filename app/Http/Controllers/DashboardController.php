@@ -17,159 +17,118 @@ class DashboardController extends Controller
  
     public function index()
     {
-        try {
-            $result_array = [];
-            $meterReadingArray = [];
-            $logArray = [];
-            $chartData = [];
-    
-            // Initialize variables
-            $totalMWHouses = $totalFWHouses = $totalHousesCount = 0;
-            $totalMWReadings = $totalFWReadings = $totalReadings = 0;
-            $currentMonthReadingsCount = $remainingReadingsCount = 0;
-    
-            // Count houses based on colony
-            try {
-                $totalMWHouses = House::where('colony', 'HMC - I')->count();
-                $totalFWHouses = House::where('colony', 'HMC - II')->count();
-                $totalHousesCount = $totalMWHouses + $totalFWHouses;
-            } catch (\Exception $e) {
-                Log::error('Error counting houses: ' . $e->getMessage());
-            }
-    
-            // Count meter readings based on colony
-            try {
-                $meterReadingsByColony = MeterReading::select('houses.colony', DB::raw('count(meter_readings.id) as total_readings'))
-                    ->join('houses', 'houses.id', '=', 'meter_readings.house_id')
-                    ->groupBy('houses.colony')
-                    ->get();
-    
-                $totalMWReadings = $meterReadingsByColony->where('colony', 'HMC - I')->first()->total_readings ?? 0;
-                $totalFWReadings = $meterReadingsByColony->where('colony', 'HMC - II')->first()->total_readings ?? 0;
-                $totalReadings = $totalMWReadings + $totalFWReadings;
-            } catch (\Exception $e) {
-                Log::error('Error counting meter readings: ' . $e->getMessage());
-                return $this->error([], 'Error counting meter readings'. $e->getMessage());
-            }
-    
-            // Count readings for the current month
-            try {
-                $currentMonthReadingsCount = MeterReading::where('month', Carbon::now()->month)
-                    ->where('year', Carbon::now()->year)
-                    ->count();
-            } catch (\Exception $e) {
-                Log::error('Error fetching current month readings: ' . $e->getMessage());
-                return $this->error([], 'Error fetching current month readings:'. $e->getMessage());
+        $result_array = array();
+        $meterReadingArray = array();
+        $logArray = [];
+        // Count houses based on colony
+        $totalMWHouses = House::where('colony', 'HMC - I')->count();
+        $totalFWHouses = House::where('colony', 'HMC - II')->count();
+        $totalHousesCount = $totalMWHouses + $totalFWHouses;
 
+        // Count meter readings based on colony
+        $meterReadingsByColony = MeterReading::select('houses.colony', DB::raw('count(meter_readings.id) as total_readings'))
+            ->join('houses', 'houses.id', '=', 'meter_readings.house_id')
+            ->groupBy('houses.colony')
+            ->get();
+
+        // Extract the counts for each colony
+        $totalMWReadings = $meterReadingsByColony->where('colony', 'HMC - I')->first()->total_readings ?? 0;
+        $totalFWReadings = $meterReadingsByColony->where('colony', 'HMC - II')->first()->total_readings ?? 0;
+        $totalReadings = $totalMWReadings + $totalFWReadings;
+
+        // Count readings for the current month
+        $currentMonthReadingsCount = MeterReading::where('month', Carbon::now()->month)
+            ->where('year', Carbon::now()->year)
+            ->count();
+
+        // Remaining readings (not from the current month)
+        $remainingReadingsCount = MeterReading::where(function ($query) {
+            $query->where('month', '!=', Carbon::now()->month)
+                ->orWhere('year', '!=', Carbon::now()->year);
+        })
+            ->count();
+
+        // Fetch latest readings
+        $readingRecords = MeterReading::orderBy('id', 'DESC')->get();
+        if (!$readingRecords->isEmpty()) {
+            foreach ($readingRecords as $value) {
+                $syncedOn = $value->synced_on ? Carbon::parse($value->synced_on)->format('d M Y h:i A') : null;
+                $image = asset($value->image ? 'storage/' . $value->image : 'default-meter-reading.jpg');
+
+                $meterReadingArray[] = [
+                    'id' => $value->id,
+                    'house_id' => $value->house_id,
+                    'image' => $image,
+                    "meter_type" => $value->meter_type,
+                    'month_number' => $value->month,
+                    "month_year" => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
+                    "reading_date_time" => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
+                    'is_synced' => $value->synced,
+                    'Current_OCR_Reading' => round((double)$value->ocr_reading),
+                    "synced_on" => $syncedOn
+                ];
             }
-    
-            // Count remaining readings
-            try {
-                $remainingReadingsCount = MeterReading::where(function ($query) {
-                    $query->where('month', '!=', Carbon::now()->month)
-                        ->orWhere('year', '!=', Carbon::now()->year);
-                })->count();
-            } catch (\Exception $e) {
-                Log::error('Error fetching remaining readings: ' . $e->getMessage());
-                return $this->error([], 'Error fetching remaining readings:'. $e->getMessage());
-            }
-    
-            // Fetch latest readings
-            try {
-                $readingRecords = MeterReading::orderBy('id', 'DESC')->get();
-                if (!$readingRecords->isEmpty()) {
-                    foreach ($readingRecords as $value) {
-                        $syncedOn = $value->synced_on ? Carbon::parse($value->synced_on)->format('d M Y h:i A') : null;
-                        $image = asset($value->image ? 'storage/' . $value->image : 'default-meter-reading.jpg');
-    
-                        $meterReadingArray[] = [
-                            'id' => $value->id,
-                            'house_id' => $value->house_id,
-                            'image' => $image,
-                            'meter_type' => $value->meter_type,
-                            'month_number' => $value->month,
-                            'month_year' => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
-                            'reading_date_time' => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
-                            'is_synced' => $value->synced,
-                            'Current_OCR_Reading' => round($value->ocr_reading),
-                            'synced_on' => $syncedOn
-                        ];
-                    }
-                }
-            } catch (\Exception $e) {
-                Log::error('Error fetching meter readings: ' . $e->getMessage());
-                return $this->error([], 'Error fetching meter readings:'. $e->getMessage());
-            }
-    
-            // Fetch latest logs
-            try {
-                $logs = LogEntry::orderBy('id', 'DESC')->get();
-                if (!$logs->isEmpty()) {
-                    foreach ($logs as $log) {
-                        $logArray[] = [
-                            'id' => $log->id,
-                            'job_name' => $log->job_name,
-                            'response' => $log->response,
-                            'status' => $log->status,
-                        ];
-                    }
-                }
-            } catch (\Exception $e) {
-                Log::error('Error fetching logs: ' . $e->getMessage());
-                return $this->error([], 'Error fetching logs:'. $e->getMessage());
-            }
-    
-            // Processing Chart Data
-            try {
-                $monthPairs = ['Jan-Feb', 'Mar-Apr', 'May-Jun', 'Jul-Aug', 'Sep-Oct', 'Nov-Dec'];
-    
-                foreach ($monthPairs as $pair) {
-                    [$month1, $month2] = explode('-', $pair);
-    
-                    $processed = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                        ->where('status', 1)
-                        ->count();
-    
-                    $pending = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                        ->where('status', 0)
-                        ->count();
-    
-                    $synced = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                        ->where('synced', 1)
-                        ->count();
-    
-                    $chartData[] = [
-                        'month_pair' => $pair,
-                        'processed' => $processed,
-                        'pending' => $pending,
-                        'synced' => $synced,
-                    ];
-                }
-            } catch (\Exception $e) {
-                Log::error('Error generating chart data: ' . $e->getMessage());
-                return $this->error([], 'Error generating chart data:'. $e->getMessage());
-            }
-    
-            // Response array
-            $result_array = [
-                'totalMWHouses' => $totalMWHouses,
-                'totalFWHouses' => $totalFWHouses,
-                'totalHouses' => $totalHousesCount,
-                'totalMWReadings' => $totalMWReadings,
-                'totalFWReadings' => $totalFWReadings,
-                'totalReadings' => $totalReadings,
-                'totalMeterReadingsCurrentMonth' => $currentMonthReadingsCount,
-                'totalRemainingMeterReadings' => $remainingReadingsCount,
-                'meterReadings' => $meterReadingArray,
-                'logs' => $logArray,
-                'chartData' => $chartData,
-            ];
-    
-            return response()->json($result_array);
-        } catch (\Exception $e) {
-            Log::error('Unexpected error in index method: ' . $e->getMessage());
-            return response()->json(['error' => 'Unexpected error occurred: ' . $e->getMessage()], 500);
         }
+
+        // Fetch latest logs
+        $logs = LogEntry::orderBy('id', 'DESC')->get();
+        if (!$logs->isEmpty()) {
+            foreach ($logs as $log) {
+                $logArray[] = [
+                    'id' => $log->id,
+                    'job_name' => $log->job_name,
+                    'response' => $log->response,
+                    'status' => $log->status,
+                ];
+            }
+        }
+
+        // ProcessingChart Data
+
+        $monthPairs = ['Jan-Feb', 'Mar-Apr', 'May-Jun', 'Jul-Aug', 'Sep-Oct', 'Nov-Dec'];
+        $chartData = [];
+
+        foreach ($monthPairs as $pair) {
+            [$month1, $month2] = explode('-', $pair);
+
+            // Count records where status = 1
+            $processed = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+                ->where('status', 1)
+                ->count();
+
+            // Count records where status = 0
+            $pending = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+                ->where('status', 0)
+                ->count();
+
+            // Count records where synced = 1
+            $synced = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+                ->where('synced', 1)
+                ->count();
+
+            $chartData[] = [
+                'month_pair' => $pair,
+                'processed' => $processed,
+                'pending' => $pending,
+                'synced' => $synced,
+            ];
+        }
+        // Response array
+        $result_array = [
+            'totalMWHouses' => $totalMWHouses,
+            'totalFWHouses' => $totalFWHouses,
+            'totalHouses' => $totalHousesCount,
+            'totalMWReadings' => $totalMWReadings,
+            'totalFWReadings' => $totalFWReadings,
+            'totalReadings' => $totalReadings,
+            'totalMeterReadingsCurrentMonth' => $currentMonthReadingsCount,
+            'totalRemainingMeterReadings' => $remainingReadingsCount,
+            'meterReadings' => $meterReadingArray,
+            'logs' => $logArray,
+            'chartData' => $chartData,
+        ];
+
+        return response()->json($result_array);
     }
     
 
