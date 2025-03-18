@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
+use App\Traits\ApiStatusTrait;
 
 class AuthController extends Controller
 {
+    use ApiStatusTrait;
+
     public function login(Request $request)
     {
         // Validate request
@@ -34,4 +37,16 @@ class AuthController extends Controller
             'token' => $token,
         ]);
     }
+
+
+public function logout(Request $request)
+{
+    if (!$request->user()) {
+        return $this->error('User not authenticated', 401);
+    }
+    $request->user()->currentAccessToken()->delete();
+
+    return $this->success([], 'Logged out successfully');
+}
+
 }

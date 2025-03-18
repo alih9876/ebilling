@@ -24,6 +24,8 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::middleware(['auth:sanctum'])->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/dashboard-filter', [DashboardController::class, 'filter']);
     Route::delete('/logs/delete/{id}', [DashboardController::class, 'deleteLogs']);
