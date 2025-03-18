@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LogEntry;
 use Illuminate\Http\Request;
 use App\Models\MeterReading;
 use Illuminate\Support\Facades\Log;
@@ -12,29 +13,38 @@ use Carbon\Carbon;
 
 class MeterReadingController extends Controller
 {
-	public function get_readings(Request $request) {
-        $meterReadings = MeterReading::where('user_id', auth()->id())->get();
-
+    public function get_readings(Request $request) {
+        $meterReadings = MeterReading::latest() // Fetch latest readings
+        ->paginate(20);
+        
+        // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
-                    return [
-                    "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
-                    "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
-                    "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
-                    "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
-                    "meter_type" => $reading->meter_type,
-                    "reading" => $reading->ocr_reading,
-                    "status" => $reading->status,
-                    "synced" => $reading->synced,
-                    // "reading_by" => $reading->reading_by,
-                ];
-            });
-
+            return [
+            "id" => $reading->id,
+            "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+            "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+            "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
+            "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
+            "meter_type" => $reading->meter_type,
+            "reading" => $reading->ocr_reading,
+            'status' => $reading->status,
+            'synced' => $reading->synced,
+            // "reading_by" => $reading->reading_by,
+        ];
+    });
+    
+    // Return paginated response with formatted data
         return response()->json([
-            'message' => 'Meter readings fetched successfully.',
             'data' => $formattedReadings,
+            'pagination' => [
+                'total' => $meterReadings->total(),
+                'per_page' => $meterReadings->perPage(),
+                'current_page' => $meterReadings->currentPage(),
+                'last_page' => $meterReadings->lastPage(),
+            ]
         ]);
     }
-
+    
 
 public function getReadingsJson(Request $request)
 {
@@ -108,6 +118,11 @@ public function getReadingsJson(Request $request)
                     'auto_reading' => 1,
                     'image' => $image
                 ]);
+                LogEntry::create([
+                    'job_name' => 'update_reading_to_sql_server',
+                    'response' => "Reading ID " . $record->id . " updated successfully.",
+                    'status' => 1
+                ]);
             } else {
         // Check the most recent entry for the same HouseID
                 $latestEntry = DB::connection('sqlsrv')->table('MonthlyReading')
@@ -137,6 +152,12 @@ public function getReadingsJson(Request $request)
                     'auto_reading' => 1,
                     'image' => $image
                 ]);
+
+                LogEntry::create([
+                    'job_name' => 'update_reading_to_sql_server',
+                    'response' => "Reading ID " . $record->id . " inserted successfully.",
+                    'status' => 1
+                ]);
             }
             $record->synced = 1;
             $record->synced_on = Carbon::now();
@@ -150,6 +171,18 @@ public function getReadingsJson(Request $request)
     {
     // Fetch readings with status 0
         $meterReadings = MeterReading::where('status', 0)->limit(1)->orderby('id')->get();
+        
+        if ($meterReadings->isEmpty()) {
+            Log::warning("No meter readings found with status 0.");
+            LogEntry::create([
+                'job_name' => 'call_reading_api',
+                'response' => "No meter readings found to process.",
+                'status' => 0
+            ]);
+            return response()->json([
+                'message' => 'No meter readings found.',
+            ]);
+        }
 
 
 
@@ -159,15 +192,19 @@ public function getReadingsJson(Request $request)
             $filePath = storage_path('app/public/' . $reading->image); // Adjust the path as needed
             if (!file_exists($filePath)) {
                 Log::warning("File not found: " . $filePath);
+                $fileName = basename($filePath);
+                LogEntry::create([
+                    'job_name' => 'call_reading_api',
+                    'response' => "File not found: " . $fileName,
+                    'status' => 0
+                ]);
                 continue;
             }
-
             // Call the external API
             $response = Http::withoutVerifying()
             ->timeout(120)
             ->attach('file', file_get_contents($filePath), basename($filePath))
             ->post('https://ebilling.scrollnshop.pk/upload');
-
             // Check if the API call was successful
             if ($response->successful()) {
                 $data = $response->json();
@@ -177,11 +214,26 @@ public function getReadingsJson(Request $request)
                     'meter_type' => $data['meter_type'] ?? null,
                     'status' => 1, // Mark as processed
                 ]);
-
+                
                 Log::info("Meter reading updated successfully for ID: " . $reading->id);
+
+                    // Log success in the database
+                LogEntry::create([
+                        'job_name' => 'call_reading_api',
+                        'response' => ("Data Processed Successfully: " .$response->body()),
+                        'status' => 1
+                    ]);
+                    
             } else {
                 Log::error("Failed to process API for reading ID: " . $reading->id, [
                     'response' => $response->body()
+                ]);
+
+                // Log failure in the database
+                LogEntry::create([
+                    'job_name' => 'call_reading_api',
+                    'response' => "API call failed for reading ID: " . $reading->id . " - " . $response->body(),
+                    'status' => 0
                 ]);
             }
         } catch (\Exception $e) {
@@ -192,6 +244,13 @@ public function getReadingsJson(Request $request)
             $reading->update([
                     'status' => 2, // Mark as unprocessed
                 ]);
+
+              // Log exception in the database
+              LogEntry::create([
+                'job_name' => 'call_reading_api',
+                'response' => "Exception for reading ID: " . $reading->id . " - " . $e->getMessage(),
+                'status' => 0
+            ]);
         }
     }
 
@@ -234,31 +293,3 @@ public function store(Request $request)
     ], 201);
 }
 }
-// public function get_readings(Request $request) {
-//     $meterReadings = MeterReading::latest() // Fetch latest readings
-//     ->paginate(50);
-    
-//     // Format data as per your requirements
-//     $formattedReadings = $meterReadings->map(function ($reading) {
-//         return [
-//         "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
-//         "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
-//         "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
-//         "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
-//         "meter_type" => $reading->meter_type,
-//         "reading" => $reading->ocr_reading,
-//         // "reading_by" => $reading->reading_by,
-//     ];
-// });
-
-// // Return paginated response with formatted data
-//     return response()->json([
-//         'data' => $formattedReadings,
-//         'pagination' => [
-//             'total' => $meterReadings->total(),
-//             'per_page' => $meterReadings->perPage(),
-//             'current_page' => $meterReadings->currentPage(),
-//             'last_page' => $meterReadings->lastPage(),
-//         ]
-//     ]);
-// }
