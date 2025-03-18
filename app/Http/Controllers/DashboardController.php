@@ -19,7 +19,7 @@ class DashboardController extends Controller
     {
         $result_array = array();
         $meterReadingArray = array();
-
+        $logArray = [];
         // Count houses based on colony
         $totalMWHouses = House::where('colony', 'HMC - I')->count();
         $totalFWHouses = House::where('colony', 'HMC - II')->count();
