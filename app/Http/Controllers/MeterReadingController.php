@@ -53,7 +53,7 @@ public function getReadingsJson(Request $request)
                 'HouseID' => $record->house_id,
                 'Month' => $record->month,
                 'Year' => $record->year,
-                'CurrReading' => round($record->ocr_reading),
+                'CurrReading' => round((double)$record->ocr_reading),
                 'Image' => $record->image ? asset('storage/' . $record->image) : null,
             ];
             $formattedReadings[] = $r;
@@ -151,6 +151,8 @@ public function getReadingsJson(Request $request)
     // Fetch readings with status 0
         $meterReadings = MeterReading::where('status', 0)->limit(1)->orderby('id')->get();
 
+
+
         foreach ($meterReadings as $reading) {
             try {
             // Prepare the file to send
@@ -162,6 +164,7 @@ public function getReadingsJson(Request $request)
 
             // Call the external API
             $response = Http::withoutVerifying()
+            ->timeout(120)
             ->attach('file', file_get_contents($filePath), basename($filePath))
             ->post('https://ebilling.scrollnshop.pk/upload');
 
@@ -217,7 +220,7 @@ public function store(Request $request)
     $meterReading = MeterReading::create([
         'user_id' => $request->user_id,
         'house_id' => $request->house_id,
-        'image' => asset($imagePath ? 'storage/'.$imagePath : 'default-meter-reading.jpg'),
+        'image' => $imagePath ? $imagePath : 'default-meter-reading.jpg',
         'month' => $request->month,
         'reading_date_time' => $request->reading_date_time,
         'year' => $request->year,
