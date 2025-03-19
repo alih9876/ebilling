@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LogEntry;
 use Illuminate\Http\Request;
 use App\Models\MeterReading;
+use App\Traits\ApiStatusTrait;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 
@@ -13,27 +14,30 @@ use Carbon\Carbon;
 
 class MeterReadingController extends Controller
 {
-    public function get_readings(Request $request) {
+    use ApiStatusTrait;
+
+    public function get_readings(Request $request)
+    {
         $meterReadings = MeterReading::latest() // Fetch latest readings
-        ->paginate(20);
-        
+            ->paginate(20);
+
         // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
             return [
-            "id" => $reading->id,
-            "image" => asset($reading->image ? 'storage/'.$reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
-            "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
-            "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
-            "month_year" => $reading->month.' - '.$reading->year, // Month-Year format
-            "meter_type" => $reading->meter_type,
-            "reading" => $reading->ocr_reading,
-            'status' => $reading->status,
-            'synced' => $reading->synced,
-            // "reading_by" => $reading->reading_by,
-        ];
-    });
-    
-    // Return paginated response with formatted data
+                "id" => $reading->id,
+                "image" => asset($reading->image ? 'storage/' . $reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+                "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+                "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
+                "month_year" => $reading->month . ' - ' . $reading->year, // Month-Year format
+                "meter_type" => $reading->meter_type,
+                "reading" => $reading->ocr_reading,
+                'status' => $reading->status,
+                'synced' => $reading->synced,
+                // "reading_by" => $reading->reading_by,
+            ];
+        });
+
+        // Return paginated response with formatted data
         return response()->json([
             'data' => $formattedReadings,
             'pagination' => [
@@ -44,114 +48,111 @@ class MeterReadingController extends Controller
             ]
         ]);
     }
-    
 
-public function getReadingsJson(Request $request)
-{
-    try {
-        // Fetch data using the MeterReading model
-        $recordsToSync = MeterReading::where('status', 1)
-        ->where('synced', 0)
-        ->whereNotNull('ocr_reading')
-        ->get();
 
-        $formattedReadings = [];
+    public function getReadingsJson(Request $request)
+    {
+        try {
+            // Fetch data using the MeterReading model
+            $recordsToSync = MeterReading::where('status', 1)
+                ->where('synced', 0)
+                ->whereNotNull('ocr_reading')
+                ->get();
 
-        foreach ($recordsToSync as $record) {
-            $image = asset('storage/'.$record->image);
-            $r = [
-                'HouseID' => $record->house_id,
-                'Month' => $record->month,
-                'Year' => $record->year,
-                'CurrReading' => round((double)$record->ocr_reading),
-                'Image' => $record->image ? asset('storage/' . $record->image) : null,
-            ];
-            $formattedReadings[] = $r;
+            $formattedReadings = [];
 
-}
+            foreach ($recordsToSync as $record) {
+                $image = asset('storage/' . $record->image);
+                $r = [
+                    'HouseID' => $record->house_id,
+                    'Month' => $record->month,
+                    'Year' => $record->year,
+                    'CurrReading' => round((float)$record->ocr_reading),
+                    'Image' => $record->image ? asset('storage/' . $record->image) : null,
+                ];
+                $formattedReadings[] = $r;
+            }
 
-        // Return JSON response
-        return response()->json( $formattedReadings, 200);
-    } catch (\Exception $e) {
-        // Handle exceptions and return error response
-        return response()->json([
-            'status' => 'error',
-            'message' => $e->getMessage(),
-        ], 500);
+            // Return JSON response
+            return response()->json($formattedReadings, 200);
+        } catch (\Exception $e) {
+            // Handle exceptions and return error response
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
-}
 
     public function update_reading_to_sql_server(Request $request)
     {
         $recordsToSync = MeterReading::where('status', 1)
-        ->where('synced', 0)
-        ->whereNotNull('ocr_reading')
-        ->get();
+            ->where('synced', 0)
+            ->whereNotNull('ocr_reading')
+            ->get();
 
         foreach ($recordsToSync as $record) {
-    // Check if the record already exists in the SQL Server MonthlyReading table
-            $yearID = 15; 
-            if($record->year == 2024){
-                $yearID = 15;    
-            }
-
-            else if($record->year == 2025){
+            // Check if the record already exists in the SQL Server MonthlyReading table
+            $yearID = 15;
+            if ($record->year == 2024) {
+                $yearID = 15;
+            } else if ($record->year == 2025) {
                 $yearID = 16;
             }
 
-            $image = asset('storage/'.$record->image);
+            $image = asset('storage/' . $record->image);
 
 
             $existingRecord = DB::connection('sqlsrv')->table('MonthlyReading')
-            ->where('MonthID', $record->month)
-            ->where('YearID', $yearID)
-            ->where('HouseID', $record->house_id)
-            ->first();
+                ->where('MonthID', $record->month)
+                ->where('YearID', $yearID)
+                ->where('HouseID', $record->house_id)
+                ->first();
 
             if ($existingRecord) {
-        // Update the existing record
+                // Update the existing record
                 DB::connection('sqlsrv')->table('MonthlyReading')
-                ->where('MonthlyReadingID', $existingRecord->MonthlyReadingID)
-                ->update([
-                    'CurrReading' => round($record->ocr_reading),
-                    'IsCommitted' => 0,
-                    'auto_reading' => 1,
-                    'image' => $image
-                ]);
+                    ->where('MonthlyReadingID', $existingRecord->MonthlyReadingID)
+                    ->update([
+                        'CurrReading' => round($record->ocr_reading),
+                        'IsCommitted' => 0,
+                        'auto_reading' => 1,
+                        'image' => $image
+                    ]);
                 LogEntry::create([
                     'job_name' => 'update_reading_to_sql_server',
                     'response' => "Reading ID " . $record->id . " updated successfully.",
                     'status' => 1
                 ]);
             } else {
-        // Check the most recent entry for the same HouseID
+                // Check the most recent entry for the same HouseID
                 $latestEntry = DB::connection('sqlsrv')->table('MonthlyReading')
-                ->where('HouseID', $record->house_id)
-                ->orderBy('MonthlyReadingID', 'desc')
-                ->first();
+                    ->where('HouseID', $record->house_id)
+                    ->orderBy('MonthlyReadingID', 'desc')
+                    ->first();
 
                 $prevReading = $latestEntry ? $latestEntry->CurrReading : 0;
 
                 // Get ResID from House table
                 $resID = DB::connection('sqlsrv')->table('House')
-                ->where('HouseID', $record->house_id)
-                ->value('AllottedTo'); 
+                    ->where('HouseID', $record->house_id)
+                    ->value('AllottedTo');
 
-                $resID = $resID ?? 0; 
+                $resID = $resID ?? 0;
 
-        // Insert a new record
+                // Insert a new record
                 DB::connection('sqlsrv')->table('MonthlyReading')
-                ->insert([
-                    'MonthID' => $record->month, 
-                    'YearID' => $yearID,
-                    'ResID' => $resID,
-                    'HouseID' => $record->house_id,
-                    'CurrReading' => round($record->ocr_reading),
-                    'PrevReading' => round($prevReading),
-                    'IsCommitted' => 0,
-                    'auto_reading' => 1,
-                    'image' => $image
-                ]);
+                    ->insert([
+                        'MonthID' => $record->month,
+                        'YearID' => $yearID,
+                        'ResID' => $resID,
+                        'HouseID' => $record->house_id,
+                        'CurrReading' => round($record->ocr_reading),
+                        'PrevReading' => round($prevReading),
+                        'IsCommitted' => 0,
+                        'auto_reading' => 1,
+                        'image' => $image
+                    ]);
 
                 LogEntry::create([
                     'job_name' => 'update_reading_to_sql_server',
@@ -165,13 +166,12 @@ public function getReadingsJson(Request $request)
         }
 
         return response()->json(['message' => 'Reading updated to SQL Server']);
-
     }
     public function call_reading_api()
     {
-    // Fetch readings with status 0
+        // Fetch readings with status 0
         $meterReadings = MeterReading::where('status', 0)->limit(1)->orderby('id')->get();
-        
+
         if ($meterReadings->isEmpty()) {
             Log::warning("No meter readings found with status 0.");
             LogEntry::create([
@@ -188,108 +188,129 @@ public function getReadingsJson(Request $request)
 
         foreach ($meterReadings as $reading) {
             try {
-            // Prepare the file to send
-            $filePath = storage_path('app/public/' . $reading->image); // Adjust the path as needed
-            if (!file_exists($filePath)) {
-                Log::warning("File not found: " . $filePath);
-                $fileName = basename($filePath);
-                LogEntry::create([
-                    'job_name' => 'call_reading_api',
-                    'response' => "File not found: " . $fileName,
-                    'status' => 0
-                ]);
-                continue;
-            }
-            // Call the external API
-            $response = Http::withoutVerifying()
-            ->timeout(120)
-            ->attach('file', file_get_contents($filePath), basename($filePath))
-            ->post('https://ebilling.scrollnshop.pk/upload');
-            // Check if the API call was successful
-            if ($response->successful()) {
-                $data = $response->json();
-                // Update the meter reading record
-                $reading->update([
-                    'ocr_reading' => $data['detected_digits'] ?? null,
-                    'meter_type' => $data['meter_type'] ?? null,
-                    'status' => 1, // Mark as processed
-                ]);
-                
-                Log::info("Meter reading updated successfully for ID: " . $reading->id);
+                // Prepare the file to send
+                $filePath = storage_path('app/public/' . $reading->image); // Adjust the path as needed
+                if (!file_exists($filePath)) {
+                    Log::warning("File not found: " . $filePath);
+                    $fileName = basename($filePath);
+                    LogEntry::create([
+                        'job_name' => 'call_reading_api',
+                        'response' => "File not found: " . $fileName,
+                        'status' => 0
+                    ]);
+                    continue;
+                }
+                // Call the external API
+                $response = Http::withoutVerifying()
+                    ->timeout(120)
+                    ->attach('file', file_get_contents($filePath), basename($filePath))
+                    ->post('https://ebilling.scrollnshop.pk/upload');
+                // Check if the API call was successful
+                if ($response->successful()) {
+                    $data = $response->json();
+                    // Update the meter reading record
+                    $reading->update([
+                        'ocr_reading' => $data['detected_digits'] ?? null,
+                        'meter_type' => $data['meter_type'] ?? null,
+                        'status' => 1, // Mark as processed
+                    ]);
+
+                    Log::info("Meter reading updated successfully for ID: " . $reading->id);
 
                     // Log success in the database
-                LogEntry::create([
+                    LogEntry::create([
                         'job_name' => 'call_reading_api',
-                        'response' => ("Data Processed Successfully: " .$response->body()),
+                        'response' => ("Data Processed Successfully: " . $response->body()),
                         'status' => 1
                     ]);
-                    
-            } else {
-                Log::error("Failed to process API for reading ID: " . $reading->id, [
-                    'response' => $response->body()
-                ]);
+                } else {
+                    Log::error("Failed to process API for reading ID: " . $reading->id, [
+                        'response' => $response->body()
+                    ]);
 
-                // Log failure in the database
-                LogEntry::create([
-                    'job_name' => 'call_reading_api',
-                    'response' => "API call failed for reading ID: " . $reading->id . " - " . $response->body(),
-                    'status' => 0
+                    // Log failure in the database
+                    LogEntry::create([
+                        'job_name' => 'call_reading_api',
+                        'response' => "API call failed for reading ID: " . $reading->id . " - " . $response->body(),
+                        'status' => 0
+                    ]);
+                }
+            } catch (\Exception $e) {
+                // Log any exceptions
+                Log::error("Error processing reading ID: " . $reading->id, [
+                    'message' => $e->getMessage()
                 ]);
-            }
-        } catch (\Exception $e) {
-            // Log any exceptions
-            Log::error("Error processing reading ID: " . $reading->id, [
-                'message' => $e->getMessage()
-            ]);
-            $reading->update([
+                $reading->update([
                     'status' => 2, // Mark as unprocessed
                 ]);
 
-              // Log exception in the database
-              LogEntry::create([
-                'job_name' => 'call_reading_api',
-                'response' => "Exception for reading ID: " . $reading->id . " - " . $e->getMessage(),
-                'status' => 0
-            ]);
+                // Log exception in the database
+                LogEntry::create([
+                    'job_name' => 'call_reading_api',
+                    'response' => "Exception for reading ID: " . $reading->id . " - " . $e->getMessage(),
+                    'status' => 0
+                ]);
+            }
         }
+
+        return response()->json([
+            'message' => 'Meter readings processed successfully.',
+        ]);
     }
 
-    return response()->json([
-        'message' => 'Meter readings processed successfully.',
-    ]);
-}
-
-public function store(Request $request)
-{
+    public function store(Request $request)
+    {
 
         // Validate the request
-    $validatedData = $request->validate([
-        'user_id' => 'required|exists:users,id',
-        'house_id' => 'required', 
-        'reading_date_time' => 'required', 
-        'image' => 'required|image|mimes:jpeg,png,jpg',
-        'month' => 'required|integer|between:1,12',
-        'year' => 'required|integer|min:2000',
-    ]);
+        $validatedData = $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'house_id' => 'required',
+            'reading_date_time' => 'required',
+            'image' => 'required|image|mimes:jpeg,png,jpg',
+            'month' => 'required|integer|between:1,12',
+            'year' => 'required|integer|min:2000',
+        ]);
 
         // Handle the image upload
-    $imagePath = $request->file('image')->store('meter_readings', 'public');
+        $imagePath = $request->file('image')->store('meter_readings', 'public');
 
         // Save the meter reading
-    $meterReading = MeterReading::create([
-        'user_id' => $request->user_id,
-        'house_id' => $request->house_id,
-        'image' => $imagePath ? $imagePath : 'default-meter-reading.jpg',
-        'month' => $request->month,
-        'reading_date_time' => $request->reading_date_time,
-        'year' => $request->year,
-    ]);
+        $meterReading = MeterReading::create([
+            'user_id' => $request->user_id,
+            'house_id' => $request->house_id,
+            'image' => $imagePath ? $imagePath : 'default-meter-reading.jpg',
+            'month' => $request->month,
+            'reading_date_time' => $request->reading_date_time,
+            'year' => $request->year,
+        ]);
 
 
 
-    return response()->json([
-        'message' => 'Meter reading saved successfully.',
-        'data' => $meterReading,
-    ], 201);
-}
+        return response()->json([
+            'message' => 'Meter reading saved successfully.',
+            'data' => $meterReading,
+        ], 201);
+    }
+
+
+
+
+
+    /**
+     * Delete a meter reading
+     *
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     */
+
+    public function delete_reading($id)
+    {
+        $reading = MeterReading::find($id);
+        if ($reading) {
+            $reading->delete();
+            return $this->success('Reading deleted successfully.');
+        } else {
+            return $this->error('Reading not found.', 404);
+        }
+    }
 }

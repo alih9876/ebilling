@@ -31,5 +31,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/logs/delete/{id}', [DashboardController::class, 'deleteLogs']);
 
     Route::get('/get-readings', [MeterReadingController::class, 'get_readings']);
+    Route::delete('/delete-reading/{id}', [MeterReadingController::class, 'delete_reading']);
 });
 
