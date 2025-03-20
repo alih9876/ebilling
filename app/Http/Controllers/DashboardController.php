@@ -127,7 +127,7 @@ class DashboardController extends Controller
                                 'month_year' => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
                                 'reading_date_time' => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
                                 'is_synced' => $value->synced,
-                                'Current_OCR_Reading' => round($value->ocr_reading),
+                                'Current_OCR_Reading' => round((float)$value->ocr_reading),
                                 'synced_on' => $syncedOn
                             ];
                         }
@@ -283,7 +283,7 @@ class DashboardController extends Controller
                 "month_year" => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
                 "reading_date_time" => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
                 'is_synced' => $value->synced,
-                'Current_OCR_Reading' => round($value->ocr_reading),
+                'Current_OCR_Reading' => round((float)$value->ocr_reading),
                 "synced_on" => $syncedOn
             ];
         }
