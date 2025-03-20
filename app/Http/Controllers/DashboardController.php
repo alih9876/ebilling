@@ -157,40 +157,48 @@ class DashboardController extends Controller
 
                 // Processing Chart Data by Colony
                 try {
-                    $monthPairs = ['Jan-Feb', 'Mar-Apr', 'May-Jun', 'Jul-Aug', 'Sep-Oct', 'Nov-Dec'];
-
+                    $currentYear = date('Y'); // Dynamically get the current year, modify if needed
+                    $months = [
+                        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+                    ];
+                
                     // Fetch all unique colonies from the houses table
                     $colonies = House::select('colony')->distinct()->pluck('colony');
-
+                
                     $chartData = [];
-
+                
                     foreach ($colonies as $colony) {
-                        $colonyKey = strtolower(str_replace([' ', '-'], '', $colony)); // Convert to lowercase and replace spaces with underscores
+                        $colonyKey = strtolower(str_replace([' ', '-'], '', $colony)); // Normalize key
                         $chartData[$colonyKey] = []; // Initialize array for each colony
-
-                        foreach ($monthPairs as $pair) {
-                            [$month1, $month2] = explode('-', $pair);
-
+                
+                        foreach ($months as $index => $month) {
+                            $monthNumber = $index + 1; // Convert "Jan" to 1, "Feb" to 2, etc.
+                
                             $processed = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
-                            })->whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                                ->where('status', 1)
-                                ->count();
-
+                            })
+                              ->whereMonth('created_at', $monthNumber)
+                              ->where('status', 1)
+                              ->count();
+                
                             $pending = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
-                            })->whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                                ->where('status', 0)
-                                ->count();
-
+                            })
+                              ->whereMonth('created_at', $monthNumber)
+                              ->where('status', 0)
+                              ->count();
+                
                             $synced = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
-                            })->whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
-                                ->where('synced', 1)
-                                ->count();
-
+                            })
+                              ->whereMonth('created_at', $monthNumber)
+                              ->where('synced', 1)
+                              ->count();
+                
                             $chartData[$colonyKey][] = [
-                                'month_pair' => $pair,
+                                'month' => $month,
+                                'year' => $currentYear, // Include year for clarity
                                 'processed' => $processed,
                                 'pending' => $pending,
                                 'synced' => $synced,
@@ -199,8 +207,9 @@ class DashboardController extends Controller
                     }
                 } catch (\Exception $e) {
                     Log::error('Error generating chart data: ' . $e->getMessage());
-                    return $this->error([], 'Error generating chart data: ' . $e->getMessage());
+                    return response()->json(['error' => 'Error generating chart data']);
                 }
+                
 
 
                 // Response array
@@ -305,29 +314,28 @@ class DashboardController extends Controller
         }
 
         // Process chart data
-        $monthPairs = ['Jan-Feb', 'Mar-Apr', 'May-Jun', 'Jul-Aug', 'Sep-Oct', 'Nov-Dec'];
         $chartData = [];
 
-        foreach ($monthPairs as $pair) {
-            [$month1, $month2] = explode('-', $pair);
-
-            // Count records where status = 1
-            $processed = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+        $currentYear = date('Y'); // Change as needed
+        
+        for ($month = 1; $month <= 12; $month++) {
+            $processed = MeterReading::whereYear('created_at', $currentYear)
+                ->whereMonth('created_at', $month)
                 ->where('status', 1)
                 ->count();
-
-            // Count records where status = 0
-            $pending = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+        
+            $pending = MeterReading::whereYear('created_at', $currentYear)
+                ->whereMonth('created_at', $month)
                 ->where('status', 0)
                 ->count();
-
-            // Count records where synced = 1
-            $synced = MeterReading::whereIn(DB::raw('MONTH(created_at)'), [date('m', strtotime($month1)), date('m', strtotime($month2))])
+        
+            $synced = MeterReading::whereYear('created_at', $currentYear)
+                ->whereMonth('created_at', $month)
                 ->where('synced', 1)
                 ->count();
-
+        
             $chartData[] = [
-                'month_pair' => $pair,
+                'month' => date('M', mktime(0, 0, 0, $month, 1)), // Convert number to month name (e.g., "Jan")
                 'processed' => $processed,
                 'pending' => $pending,
                 'synced' => $synced,
