@@ -18,26 +18,52 @@ class MeterReadingController extends Controller
 
     public function get_readings(Request $request)
     {
-        $meterReadings = MeterReading::latest() // Fetch latest readings
-            ->paginate(20);
-
+        $query = MeterReading::latest();
+    
+        // Apply filters if provided
+        if ($request->has('monthYear')) {
+            [$month, $year] = explode(' ', $request->monthYear);
+            $query->where('month', $month)->where('year', $year);
+        }
+    
+        if ($request->has('date')) {
+            $query->whereDate('reading_date_time', $request->date);
+        }
+    
+        if ($request->has('colony')) {
+            $query->whereHas('house', function ($q) use ($request) {
+                $q->where('colony', $request->colony);
+            });
+        }
+    
+        if ($request->has('meterType')) {
+            $query->where('meter_type', $request->meterType);
+        }
+        if ($request->has('status')) {
+            $query->where('status', filter_var($request->status, FILTER_VALIDATE_BOOLEAN));
+        }
+    
+        if ($request->has('synced')) {
+            $query->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
+        }
+    
+        $meterReadings = $query->paginate(20);
+    
         // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
             return [
                 "id" => $reading->id,
-                "image" => asset($reading->image ? 'storage/' . $reading->image : 'default-meter-reading.jpg'), // Replace with default if no image
+                "image" => asset($reading->image ? 'storage/' . $reading->image : 'default-meter-reading.jpg'),
                 "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
-                "house" => $reading->house->house_number ?? 'NA', // Assuming house is a related model
-                "month_year" => $reading->month . ' - ' . $reading->year, // Month-Year format
+                "house" => $reading->house->house_number ?? 'NA',
+                "month_year" => $reading->month . ' - ' . $reading->year,
                 "meter_type" => $reading->meter_type,
                 "reading" => $reading->ocr_reading,
                 'status' => $reading->status,
                 'synced' => $reading->synced,
-                // "reading_by" => $reading->reading_by,
             ];
         });
-
-        // Return paginated response with formatted data
+    
         return response()->json([
             'data' => $formattedReadings,
             'pagination' => [
