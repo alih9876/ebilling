@@ -157,50 +157,52 @@ class DashboardController extends Controller
 
                 // Processing Chart Data by Colony
                 try {
-                    $currentYear = date('Y'); // Dynamically get the current year, modify if needed
-                    $months = [
-                        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-                    ];
-                
+                    $currentYear = date('Y');
+
                     // Fetch all unique colonies from the houses table
                     $colonies = House::select('colony')->distinct()->pluck('colony');
-                
-                    $chartData = [];
-                
+
+                    // Get the last 6 months (including current month) in descending order
+                    $months = collect();
+                    for ($i = 5; $i >= 0; $i--) {
+                        $months->push(Carbon::now()->subMonths($i)->format('Y-m')); // Format: YYYY-MM
+                    }
+
                     foreach ($colonies as $colony) {
                         $colonyKey = strtolower(str_replace([' ', '-'], '', $colony)); // Normalize key
                         $chartData[$colonyKey] = []; // Initialize array for each colony
-                
-                        foreach ($months as $index => $month) {
-                            $monthNumber = $index + 1; // Convert "Jan" to 1, "Feb" to 2, etc.
-                
+
+                        foreach ($months as $month) {
+                            $monthNumber = Carbon::createFromFormat('Y-m', $month)->month;
+                            $monthLabel = Carbon::createFromFormat('Y-m', $month)->format('M Y');
+
                             $processed = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
                             })
-                              ->whereMonth('created_at', $monthNumber)
-                              ->where('status', 1)
-                              ->count();
-                
-                            $pending = MeterReading::whereHas('house', function ($query) use ($colony) {
-                                $query->where('colony', $colony);
-                            })
-                              ->whereMonth('created_at', $monthNumber)
-                              ->where('status', 0)
-                              ->count();
-                
+                                ->whereMonth('created_at', $monthNumber)
+                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->where('status', 1)
+                                ->count();
+
                             $synced = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
                             })
-                              ->whereMonth('created_at', $monthNumber)
-                              ->where('synced', 1)
-                              ->count();
-                
+                                ->whereMonth('created_at', $monthNumber)
+                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->where('synced', 1)
+                                ->count();
+
+                            $totalReadings = MeterReading::whereHas('house', function ($query) use ($colony) {
+                                $query->where('colony', $colony);
+                            })
+                                ->whereMonth('created_at', $monthNumber)
+                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->count();
+
                             $chartData[$colonyKey][] = [
-                                'month' => $month,
-                                'year' => $currentYear, // Include year for clarity
+                                'month' => $monthLabel,
+                                'total_readings' => $totalReadings,
                                 'processed' => $processed,
-                                'pending' => $pending,
                                 'synced' => $synced,
                             ];
                         }
@@ -209,7 +211,8 @@ class DashboardController extends Controller
                     Log::error('Error generating chart data: ' . $e->getMessage());
                     return response()->json(['error' => 'Error generating chart data']);
                 }
-                
+
+
 
 
                 // Response array
@@ -314,33 +317,85 @@ class DashboardController extends Controller
         }
 
         // Process chart data
-        $chartData = [];
+        // Process chart data by colonies (HMC - I and HMC - II)
+        $chartData = [
+            'hmci' => [],
+            'hmcii' => [],
+        ];
 
-        $currentYear = date('Y'); // Change as needed
-        
-        for ($month = 1; $month <= 12; $month++) {
-            $processed = MeterReading::whereYear('created_at', $currentYear)
-                ->whereMonth('created_at', $month)
+        $selectedMonth = $month;  // Extracted from $filterType earlier
+        $selectedYear = $year;    // Dynamically set based on month comparison
+
+        // Loop through the last 6 months including the selected one
+        for ($i = 5; $i >= 0; $i--) {
+            $date = Carbon::createFromDate($selectedYear, $selectedMonth, 1)->subMonths($i);
+            $chartMonth = $date->month;
+            $chartYear = $date->year;
+            $monthLabel = $date->format('M Y'); // Example: "Nov 2024"
+
+            // Fetch data for HMC - I
+            $totalMWReadings = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - I');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
+                ->count();
+
+            $processedMW = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - I');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
                 ->where('status', 1)
                 ->count();
-        
-            $pending = MeterReading::whereYear('created_at', $currentYear)
-                ->whereMonth('created_at', $month)
-                ->where('status', 0)
-                ->count();
-        
-            $synced = MeterReading::whereYear('created_at', $currentYear)
-                ->whereMonth('created_at', $month)
+
+            $syncedMW = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - I');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
                 ->where('synced', 1)
                 ->count();
-        
-            $chartData[] = [
-                'month' => date('M', mktime(0, 0, 0, $month, 1)), // Convert number to month name (e.g., "Jan")
-                'processed' => $processed,
-                'pending' => $pending,
-                'synced' => $synced,
+
+            $chartData['hmci'][] = [
+                'month' => $monthLabel,
+                'total_readings' => $totalMWReadings,
+                'processed' => $processedMW,
+                'synced' => $syncedMW,
+            ];
+
+            // Fetch data for HMC - II
+            $totalFWReadings = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - II');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
+                ->count();
+
+            $processedFW = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - II');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
+                ->where('status', 1)
+                ->count();
+
+            $syncedFW = MeterReading::whereHas('house', function ($query) {
+                $query->where('colony', 'HMC - II');
+            })
+                ->whereYear('created_at', $chartYear)
+                ->whereMonth('created_at', $chartMonth)
+                ->where('synced', 1)
+                ->count();
+
+            $chartData['hmcii'][] = [
+                'month' => $monthLabel,
+                'total_readings' => $totalFWReadings,
+                'processed' => $processedFW,
+                'synced' => $syncedFW,
             ];
         }
+
 
         $result_array = [
             'totalMWHouses' => $totalMWHouses,
