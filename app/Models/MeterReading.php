@@ -18,6 +18,7 @@ class MeterReading extends Model
         'status',
         'ocr_reading',
         'meter_type',
+        'reading_type',
         'reading_date_time',
         'synced',
         'synced_on',

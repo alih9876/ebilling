@@ -51,6 +51,12 @@ class MeterReadingController extends Controller
     
         // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
+            if($reading->reading_type == 1){
+                $reading_type_in_words  = 'Electricty';
+            }
+            else if($reading->reading_type == 2){
+                $reading_type_in_words  = 'Gas';
+            }
             return [
                 "id" => $reading->id,
                 "image" => asset($reading->image ? 'storage/' . $reading->image : 'default-meter-reading.jpg'),
@@ -58,6 +64,8 @@ class MeterReadingController extends Controller
                 "house" => $reading->house->house_number ?? 'NA',
                 "month_year" => $reading->month . ' - ' . $reading->year,
                 "meter_type" => $reading->meter_type,
+                "reading_type" => $reading->reading_type,
+                "reading_type_in_words" => $reading_type_in_words,
                 "reading" => $reading->ocr_reading,
                 'status' => $reading->status,
                 'synced' => $reading->synced,
@@ -300,12 +308,17 @@ class MeterReadingController extends Controller
         // Handle the image upload
         $imagePath = $request->file('image')->store('meter_readings', 'public');
 
+        $reading_type = $request->reading_type;
+        if($reading_type == null || $reading_type == 0){
+            $reading_type = 1;
+        }
         // Save the meter reading
         $meterReading = MeterReading::create([
             'user_id' => $request->user_id,
             'house_id' => $request->house_id,
             'image' => $imagePath ? $imagePath : 'default-meter-reading.jpg',
             'month' => $request->month,
+            'reading_type' => $reading_type,
             'reading_date_time' => $request->reading_date_time,
             'year' => $request->year,
         ]);
