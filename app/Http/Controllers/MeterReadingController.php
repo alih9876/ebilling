@@ -19,42 +19,45 @@ class MeterReadingController extends Controller
     public function get_readings(Request $request)
     {
         $query = MeterReading::latest();
-    
+
         // Apply filters if provided
         if ($request->has('monthYear')) {
             [$month, $year] = explode(' ', $request->monthYear);
             $query->where('month', $month)->where('year', $year);
         }
-    
+
         if ($request->has('date')) {
             $query->whereDate('reading_date_time', $request->date);
         }
-    
+
+        if ($request->has('reading_type')) {
+            $query->where('reading_type', $request->reading_type);
+        }
+
         if ($request->has('colony')) {
             $query->whereHas('house', function ($q) use ($request) {
                 $q->where('colony', $request->colony);
             });
         }
-    
+
         if ($request->has('meterType')) {
             $query->where('meter_type', $request->meterType);
         }
         if ($request->has('status')) {
             $query->where('status', filter_var($request->status, FILTER_VALIDATE_BOOLEAN));
         }
-    
+
         if ($request->has('synced')) {
             $query->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
         }
-    
+
         $meterReadings = $query->paginate(20);
-    
+
         // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
-            if($reading->reading_type == 1){
+            if ($reading->reading_type == 1) {
                 $reading_type_in_words  = 'Electricty';
-            }
-            else if($reading->reading_type == 2){
+            } else if ($reading->reading_type == 2) {
                 $reading_type_in_words  = 'Gas';
             }
             return [
@@ -71,7 +74,7 @@ class MeterReadingController extends Controller
                 'synced' => $reading->synced,
             ];
         });
-    
+
         return response()->json([
             'data' => $formattedReadings,
             'pagination' => [
@@ -309,7 +312,7 @@ class MeterReadingController extends Controller
         $imagePath = $request->file('image')->store('meter_readings', 'public');
 
         $reading_type = $request->reading_type;
-        if($reading_type == null || $reading_type == 0){
+        if ($reading_type == null || $reading_type == 0) {
             $reading_type = 1;
         }
         // Save the meter reading
@@ -351,5 +354,136 @@ class MeterReadingController extends Controller
         } else {
             return $this->error('Reading not found.', 404);
         }
+    }
+
+
+    public function getElectricityReadings(Request $request)
+    {
+        $query = MeterReading::latest()->where('reading_type', 1);
+        
+        // Apply filters
+        if ($request->has('monthYear')) {
+            [$month, $year] = explode(' ', $request->monthYear);
+            $query->where('month', $month)->where('year', $year);
+        }
+
+        if ($request->has('date')) {
+            $query->whereDate('reading_date_time', $request->date);
+        }
+
+        if ($request->has('colony')) {
+            $query->whereHas('house', function ($q) use ($request) {
+                $q->where('colony', $request->colony);
+            });
+        }
+
+        if ($request->has('meterType')) {
+            $query->where('meter_type', $request->meterType);
+        }
+
+        if ($request->has('status')) {
+            $query->where('status', filter_var($request->status, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        if ($request->has('synced')) {
+            $query->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        // Paginate results
+        $readings = $query->paginate(
+            $request->input('per_page', 20),
+            ['*'],
+            'page',
+            $request->input('page', 1)
+        );
+
+        // Format data
+        $formattedReadings = $readings->map(function ($reading) {
+            return $this->formatReadingData($reading, 'Electricity');
+        });
+
+        return response()->json([
+            'electricity_data' => $formattedReadings,
+            'pagination' => [
+                'total' => $readings->total(),
+                'per_page' => $readings->perPage(),
+                'current_page' => $readings->currentPage(),
+                'last_page' => $readings->lastPage(),
+            ]
+        ]);
+    }
+
+    public function getGasReadings(Request $request)
+    {
+        $query = MeterReading::latest()->where('reading_type', 2);
+
+        // Apply filters
+        if ($request->has('monthYear')) {
+            [$month, $year] = explode(' ', $request->monthYear);
+            $query->where('month', $month)->where('year', $year);
+        }
+
+        if ($request->has('date')) {
+            $query->whereDate('reading_date_time', $request->date);
+        }
+
+        if ($request->has('colony')) {
+            $query->whereHas('house', function ($q) use ($request) {
+                $q->where('colony', $request->colony);
+            });
+        }
+
+        if ($request->has('meterType')) {
+            $query->where('meter_type', $request->meterType);
+        }
+
+        if ($request->has('status')) {
+            $query->where('status', filter_var($request->status, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        if ($request->has('synced')) {
+            $query->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        // Paginate results
+        $readings = $query->paginate(
+            $request->input('per_page', 20),
+            ['*'],
+            'page',
+            $request->input('page', 1)
+        );
+
+        // Format data
+        $formattedReadings = $readings->map(function ($reading) {
+            return $this->formatReadingData($reading, 'Gas');
+        });
+
+        return response()->json([
+            'gas_data' => $formattedReadings,
+            'pagination' => [
+                'total' => $readings->total(),
+                'per_page' => $readings->perPage(),
+                'current_page' => $readings->currentPage(),
+                'last_page' => $readings->lastPage(),
+            ]
+        ]);
+    }
+
+    // Helper function to format each reading data
+    private function formatReadingData($reading, $readingTypeInWords)
+    {
+        return [
+            "id" => $reading->id,
+            "image" => asset($reading->image ? 'storage/' . $reading->image : 'default-meter-reading.jpg'),
+            "reading_date_time" => Carbon::parse($reading->reading_date_time)->format('d M Y h:i A'),
+            "house" => $reading->house->house_number ?? 'NA',
+            "month_year" => $reading->month . ' - ' . $reading->year,
+            "meter_type" => $reading->meter_type,
+            "reading_type" => $reading->reading_type,
+            "reading_type_in_words" => $readingTypeInWords,
+            "reading" => $reading->ocr_reading,
+            'status' => $reading->status,
+            'synced' => $reading->synced,
+        ];
     }
 }
