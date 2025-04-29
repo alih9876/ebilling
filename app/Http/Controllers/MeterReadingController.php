@@ -19,7 +19,9 @@ class MeterReadingController extends Controller
     public function get_readings(Request $request)
     {
        
-        
+        $electricityPage = $request->input('electricity_page', 1);
+        $gasPage = $request->input('gas_page', 1);
+      
         $query = MeterReading::latest();
     
         // Apply filters if provided
@@ -50,7 +52,8 @@ class MeterReadingController extends Controller
         }
     
         $query->where('reading_type', 1);
-        $meterReadings = $query->paginate(20);
+        // $meterReadings = $query->paginate(20);
+        $meterReadings = $query->paginate(20, ['*'], 'electricity_page', $electricityPage);
         // $meterReadings = $query->get();
     
         // Format data as per your requirements
@@ -106,7 +109,8 @@ class MeterReadingController extends Controller
             $query2->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
         }
         $query2->where('reading_type', 2);
-        $meterReadings2 = $query2->paginate(20);
+        // $meterReadings2 = $query2->paginate(20);
+        $meterReadings2 = $query2->paginate(20, ['*'], 'gas_page', $gasPage);
         $formattedReadings2 = $meterReadings2->map(function ($reading2) {
         
             if($reading2->reading_type == 1){
