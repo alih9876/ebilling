@@ -17,7 +17,7 @@ class DashboardController extends Controller
 {
     use ApiStatusTrait;
 
-    public function index()
+    public function index(Request $request)
     {
         $result_array = array();
         $meterReadingArray = array();
@@ -25,14 +25,20 @@ class DashboardController extends Controller
         $chartData = [];
 
         try {
+            // Get reading_type from request, default to 1 if not provided
+            $readingType = $request->input('reading_type', 1);
+
+
+
             // Count houses based on colony
             $totalMWHouses = House::where('colony', 'HMC - I')->count();
             $totalFWHouses = House::where('colony', 'HMC - II')->count();
             $totalHousesCount = $totalMWHouses + $totalFWHouses;
 
-            // Count meter readings based on colony
+            // Count meter readings based on colony and reading_type
             $meterReadingsByColony = MeterReading::select('houses.colony', DB::raw('count(meter_readings.id) as total_readings'))
                 ->join('houses', 'houses.id', '=', 'meter_readings.house_id')
+                ->where('meter_readings.reading_type', $readingType)
                 ->groupBy('houses.colony')
                 ->get();
 
@@ -41,20 +47,25 @@ class DashboardController extends Controller
             $totalFWReadings = $meterReadingsByColony->where('colony', 'HMC - II')->first()->total_readings ?? 0;
             $totalReadings = $totalMWReadings + $totalFWReadings;
 
-            // Count readings for the current month
+            // Count readings for the current month and reading_type
             $currentMonthReadingsCount = MeterReading::where('month', Carbon::now()->month)
                 ->where('year', Carbon::now()->year)
+                ->where('reading_type', $readingType)
                 ->count();
 
-            // Remaining readings (not from the current month)
-            $remainingReadingsCount = MeterReading::where(function ($query) {
-                $query->where('month', '!=', Carbon::now()->month)
-                    ->orWhere('year', '!=', Carbon::now()->year);
-            })
+            // Remaining readings (not from the current month) with reading_type
+            $remainingReadingsCount = MeterReading::where('reading_type', $readingType)
+                ->where(function ($query) {
+                    $query->where('month', '!=', Carbon::now()->month)
+                        ->orWhere('year', '!=', Carbon::now()->year);
+                })
                 ->count();
 
-            // Fetch latest readings
-            $readingRecords = MeterReading::orderBy('id', 'DESC')->get();
+            // Fetch latest readings with reading_type
+            $readingRecords = MeterReading::where('reading_type', $readingType)
+                ->orderBy('id', 'DESC')
+                ->get();
+
             if (!$readingRecords->isEmpty()) {
                 foreach ($readingRecords as $value) {
                     $syncedOn = $value->synced_on ? Carbon::parse($value->synced_on)->format('d M Y h:i A') : null;
@@ -69,15 +80,16 @@ class DashboardController extends Controller
                         "month_year" => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
                         "reading_date_time" => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
                         'is_synced' => $value->synced,
-                        //'Current_OCR_Reading' => round((float)$value->ocr_reading),
-                        "synced_on" => $syncedOn
+                        "synced_on" => $syncedOn,
+                        "reading_type" => $value->reading_type
                     ];
                 }
 
-                // Count meter readings based on colony
+                // Count meter readings based on colony with reading_type
                 try {
                     $meterReadingsByColony = MeterReading::select('houses.colony', DB::raw('count(meter_readings.id) as total_readings'))
                         ->join('houses', 'houses.id', '=', 'meter_readings.house_id')
+                        ->where('meter_readings.reading_type', $readingType)
                         ->groupBy('houses.colony')
                         ->get();
 
@@ -89,30 +101,35 @@ class DashboardController extends Controller
                     return $this->error([], 'Error counting meter readings' . $e->getMessage());
                 }
 
-                // Count readings for the current month
+                // Count readings for the current month with reading_type
                 try {
                     $currentMonthReadingsCount = MeterReading::where('month', Carbon::now()->month)
                         ->where('year', Carbon::now()->year)
+                        ->where('reading_type', $readingType)
                         ->count();
                 } catch (\Exception $e) {
                     Log::error('Error fetching current month readings: ' . $e->getMessage());
                     return $this->error([], 'Error fetching current month readings:' . $e->getMessage());
                 }
 
-                // Count remaining readings
+                // Count remaining readings with reading_type
                 try {
-                    $remainingReadingsCount = MeterReading::where(function ($query) {
-                        $query->where('month', '!=', Carbon::now()->month)
-                            ->orWhere('year', '!=', Carbon::now()->year);
-                    })->count();
+                    $remainingReadingsCount = MeterReading::where('reading_type', $readingType)
+                        ->where(function ($query) {
+                            $query->where('month', '!=', Carbon::now()->month)
+                                ->orWhere('year', '!=', Carbon::now()->year);
+                        })->count();
                 } catch (\Exception $e) {
                     Log::error('Error fetching remaining readings: ' . $e->getMessage());
                     return $this->error([], 'Error fetching remaining readings:' . $e->getMessage());
                 }
 
-                // Fetch latest readings
+                // Fetch latest readings with reading_type
                 try {
-                    $readingRecords = MeterReading::orderBy('id', 'DESC')->get();
+                    $readingRecords = MeterReading::where('reading_type', $readingType)
+                        ->orderBy('id', 'DESC')
+                        ->get();
+
                     if (!$readingRecords->isEmpty()) {
                         foreach ($readingRecords as $value) {
                             $syncedOn = $value->synced_on ? Carbon::parse($value->synced_on)->format('d M Y h:i A') : null;
@@ -127,8 +144,8 @@ class DashboardController extends Controller
                                 'month_year' => Carbon::createFromFormat('m', $value->month)->format('F') . ' - ' . $value->year,
                                 'reading_date_time' => Carbon::parse($value->reading_date_time)->format('d M Y h:i A'),
                                 'is_synced' => $value->synced,
-                                // 'Current_OCR_Reading' => round((float)$value->ocr_reading),
-                                'synced_on' => $syncedOn
+                                'synced_on' => $syncedOn,
+                                'reading_type' => $value->reading_type
                             ];
                         }
                     }
@@ -137,7 +154,7 @@ class DashboardController extends Controller
                     return $this->error([], 'Error fetching meter readings:' . $e->getMessage());
                 }
 
-                // Fetch latest logs
+                // Fetch latest logs (no change as requested)
                 try {
                     $logs = LogEntry::orderBy('id', 'DESC')->get();
                     if (!$logs->isEmpty()) {
@@ -155,7 +172,7 @@ class DashboardController extends Controller
                     return $this->error([], 'Error fetching logs:' . $e->getMessage());
                 }
 
-                // Processing Chart Data by Colony
+                // Processing Chart Data by Colony with reading_type
                 try {
                     $currentYear = date('Y');
 
@@ -183,6 +200,7 @@ class DashboardController extends Controller
                                 ->where('month', $monthNumber)
                                 ->where('year', $yearNumber)
                                 ->where('status', 1)
+                                ->where('reading_type', $readingType)
                                 ->count();
 
                             $synced = MeterReading::whereHas('house', function ($query) use ($colony) {
@@ -191,6 +209,7 @@ class DashboardController extends Controller
                                 ->where('month', $monthNumber)
                                 ->where('year', $yearNumber)
                                 ->where('synced', 1)
+                                ->where('reading_type', $readingType)
                                 ->count();
 
                             $totalReadings = MeterReading::whereHas('house', function ($query) use ($colony) {
@@ -198,6 +217,7 @@ class DashboardController extends Controller
                             })
                                 ->where('month', $monthNumber)
                                 ->where('year', $yearNumber)
+                                ->where('reading_type', $readingType)
                                 ->count();
 
                             $chartData[$colonyKey][] = [
@@ -213,9 +233,6 @@ class DashboardController extends Controller
                     return response()->json(['error' => 'Error generating chart data']);
                 }
 
-
-
-
                 // Response array
                 $result_array = [
                     'totalMWHouses' => $totalMWHouses,
@@ -229,6 +246,7 @@ class DashboardController extends Controller
                     'meterReadings' => $meterReadingArray,
                     'logs' => $logArray,
                     'chartData' => $chartData,
+                    'reading_type' => $readingType
                 ];
 
                 return response()->json($result_array);
