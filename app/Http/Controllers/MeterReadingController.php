@@ -47,10 +47,12 @@ class MeterReadingController extends Controller
             $query->where('synced', filter_var($request->synced, FILTER_VALIDATE_BOOLEAN));
         }
     
-        $meterReadings = $query->paginate(20);
+        // $meterReadings = $query->paginate(20);
+        $meterReadings = $query->get();
     
         // Format data as per your requirements
         $formattedReadings = $meterReadings->map(function ($reading) {
+        
             if($reading->reading_type == 1){
                 $reading_type_in_words  = 'Electricty';
             }
@@ -71,15 +73,15 @@ class MeterReadingController extends Controller
                 'synced' => $reading->synced,
             ];
         });
-    
+        // dd($formattedReadings);
         return response()->json([
             'data' => $formattedReadings,
-            'pagination' => [
-                'total' => $meterReadings->total(),
-                'per_page' => $meterReadings->perPage(),
-                'current_page' => $meterReadings->currentPage(),
-                'last_page' => $meterReadings->lastPage(),
-            ]
+            // 'pagination' => [
+            //     'total' => $meterReadings->total(),
+            //     'per_page' => $meterReadings->perPage(),
+            //     'current_page' => $meterReadings->currentPage(),
+            //     'last_page' => $meterReadings->lastPage(),
+            // ]
         ]);
     }
 
