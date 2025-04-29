@@ -174,29 +174,30 @@ class DashboardController extends Controller
 
                         foreach ($months as $month) {
                             $monthNumber = Carbon::createFromFormat('Y-m', $month)->month;
+                            $yearNumber = Carbon::createFromFormat('Y-m', $month)->year;
                             $monthLabel = Carbon::createFromFormat('Y-m', $month)->format('M Y');
 
                             $processed = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
                             })
-                                ->whereMonth('created_at', $monthNumber)
-                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->where('month', $monthNumber)
+                                ->where('year', $yearNumber)
                                 ->where('status', 1)
                                 ->count();
 
                             $synced = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
                             })
-                                ->whereMonth('created_at', $monthNumber)
-                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->where('month', $monthNumber)
+                                ->where('year', $yearNumber)
                                 ->where('synced', 1)
                                 ->count();
 
                             $totalReadings = MeterReading::whereHas('house', function ($query) use ($colony) {
                                 $query->where('colony', $colony);
                             })
-                                ->whereMonth('created_at', $monthNumber)
-                                ->whereYear('created_at', Carbon::createFromFormat('Y-m', $month)->year)
+                                ->where('month', $monthNumber)
+                                ->where('year', $yearNumber)
                                 ->count();
 
                             $chartData[$colonyKey][] = [
