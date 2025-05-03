@@ -31,4 +31,7 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'google' => [
+    'gemini_api_key' => env('GEMINI_API_KEY'),
+    ],
 ];

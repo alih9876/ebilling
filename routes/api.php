@@ -9,6 +9,7 @@ use App\Http\Controllers\MeterReadingController;
 
 use App\Http\Controllers\HouseController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MeterAnalysisController;
 
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 Route::get('/houses', [HouseController::class, 'index']);
@@ -36,3 +37,4 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/delete-reading/{id}', [MeterReadingController::class, 'delete_reading']);
 });
 
+Route::post('/analyze-meter', [MeterAnalysisController::class, 'uploadImage']);
