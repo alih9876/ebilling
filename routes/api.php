@@ -35,6 +35,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/getGasReadings', [MeterReadingController::class, 'getGasReadings']);
     Route::get('/getElectricityReadings', [MeterReadingController::class, 'getElectricityReadings']);
     Route::delete('/delete-reading/{id}', [MeterReadingController::class, 'delete_reading']);
+
+    Route::post('/analyze-meter', [MeterAnalysisController::class, 'uploadImage']);
+    Route::post('/process-readings', [MeterAnalysisController::class, 'processPendingMeterReadings']);
+
 });
 
-Route::post('/analyze-meter', [MeterAnalysisController::class, 'uploadImage']);
