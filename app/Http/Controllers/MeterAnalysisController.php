@@ -56,9 +56,8 @@ class MeterAnalysisController extends Controller
         $pendingReadings = MeterReading::where('gpt_sync', 0)->get();
 
         if ($pendingReadings->isEmpty()) {
-            return response()->json([
-                'message' => 'No pending meter readings found.'
-            ]);
+            Log::info('No pending meter readings to process.');
+            return response()->json(['message' => 'No pending meter readings to process.'], 200);
         }
 
         $processedCount = 0;
@@ -101,8 +100,7 @@ class MeterAnalysisController extends Controller
             }
         }
 
-        return response()->json([
-            'message' => 'Pending meter readings processed successfully.',
+        Log::info('Pending meter readings processed.', [
             'processed' => $processedCount,
             'failed' => $failedCount,
             'total' => $pendingReadings->count()
