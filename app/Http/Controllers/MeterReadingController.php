@@ -78,6 +78,8 @@ class MeterReadingController extends Controller
                 "reading_type" => $reading->reading_type,
                 "reading_type_in_words" => $reading_type_in_words,
                 "reading" => $reading->ocr_reading,
+                "gpt_reading" => $reading->gpt_reading,
+                'gpt_sync' => $reading->gpt_sync,
                 'status' => $reading->status,
                 'synced' => $reading->synced,
             ];
@@ -132,6 +134,8 @@ class MeterReadingController extends Controller
                 "reading_type" => $reading2->reading_type,
                 "reading_type_in_words" => $reading_type_in_words2,
                 "reading" => $reading2->ocr_reading,
+                "gpt_reading" => $reading2->gpt_reading,
+                'gpt_sync' => $reading2->gpt_sync,
                 'status' => $reading2->status,
                 'synced' => $reading2->synced,
             ];
