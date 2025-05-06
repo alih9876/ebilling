@@ -23,15 +23,37 @@ class GeminiService
             Log::error("Image file not found: $imagePath");
             return null;
         }
-    
+
         try {
             $imageContent = Storage::disk('public')->get($imagePath);
             $mimeType = Storage::disk('public')->mimeType($imagePath);
-    
+
             $base64Image = base64_encode($imageContent);
-    
-            $prompt = "Analyze this meter image and return ONLY a JSON object with meter_reading , meter_type and reading_type. Example: {'meter_reading': '12345', 'meter_type': 'digital or analog' , 'reading_type': 'electricity or gas'}. If uncertain, use 'unknown'.";
-    
+
+            $prompt = "Analyze this meter image carefully and return ONLY a JSON object with meter_reading, meter_type, and reading_type.
+
+Definitions:
+- 'meter_type' should be:
+   - 'analog' if the meter has ANY visible rotating disk (a metallic or black disk visible through a window or under the display) OR if the meter uses mechanical rolling number counters (physical number drums behind a window).
+   - 'digital' ONLY if the display is purely numeric and electronic (LCD or LED screen), with NO rotating disk and NO mechanical number counters.
+   - 'unknown' if none of these features are clearly visible.
+
+- 'reading_type' should be either 'electricity', 'gas', or 'unknown'.
+
+IMPORTANT:
+- Prioritize detecting a **rotating disk** or **mechanical rolling number counters** over the presence of numeric digits.
+- Do NOT classify as 'digital' just because numbers are visible; classify as 'analog' if a rotating disk or mechanical rolling counters are present.
+- If the image is unclear, or features cannot be confidently identified, use 'unknown' for the respective field.
+
+Output must be ONLY a valid JSON object.
+
+Example outputs:
+{'meter_reading': '12174.23', 'meter_type': 'digital', 'reading_type': 'electricity'}
+{'meter_reading': '03736', 'meter_type': 'analog', 'reading_type': 'electricity'}
+";
+
+
+
             $response = Http::timeout(30)->post($this->apiUrl . $this->modelName . ':generateContent?key=' . $this->apiKey, [
                 'contents' => [
                     'parts' => [
@@ -48,9 +70,9 @@ class GeminiService
                     'responseMimeType' => 'application/json'
                 ]
             ]);
-    
+
             Log::debug('Gemini API Response:', $response->json());
-    
+
             if ($response->successful()) {
                 $content = $response->json();
                 if (isset($content['candidates'][0]['content']['parts'][0]['text'])) {
@@ -68,7 +90,7 @@ class GeminiService
                     return ['raw_response' => $textResponse];
                 }
             }
-    
+
             Log::error('Gemini API Error', [
                 'status' => $response->status(),
                 'response' => $response->body()
@@ -76,8 +98,7 @@ class GeminiService
         } catch (\Exception $e) {
             Log::error('Gemini Service Exception: ' . $e->getMessage());
         }
-    
+
         return null;
     }
-    
 }
