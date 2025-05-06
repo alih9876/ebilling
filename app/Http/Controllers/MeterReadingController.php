@@ -82,6 +82,7 @@ class MeterReadingController extends Controller
                 'gpt_sync' => $reading->gpt_sync,
                 'status' => $reading->status,
                 'synced' => $reading->synced,
+                'created_at' => Carbon::parse($reading->created_at)->format('d M Y h:i A'),
             ];
         });
 
@@ -138,6 +139,8 @@ class MeterReadingController extends Controller
                 'gpt_sync' => $reading2->gpt_sync,
                 'status' => $reading2->status,
                 'synced' => $reading2->synced,
+                'created_at' => Carbon::parse($reading2->created_at)->format('d M Y h:i A'),
+
             ];
         });
 
