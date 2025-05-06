@@ -32,6 +32,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/logs/delete/{id}', [DashboardController::class, 'deleteLogs']);
 
     Route::get('/get-readings', [MeterReadingController::class, 'get_readings']);
+    Route::get('/get-readings-app', [MeterReadingController::class, 'get_readings_app']);
     Route::get('/getGasReadings', [MeterReadingController::class, 'getGasReadings']);
     Route::get('/getElectricityReadings', [MeterReadingController::class, 'getElectricityReadings']);
     Route::delete('/delete-reading/{id}', [MeterReadingController::class, 'delete_reading']);
