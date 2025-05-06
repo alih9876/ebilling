@@ -30,7 +30,7 @@ class GeminiService
     
             $base64Image = base64_encode($imageContent);
     
-            $prompt = "Analyze this meter image and return ONLY a JSON object with meter_reading and meter_type. Example: {'meter_reading': '12345', 'meter_type': 'electricity'}. If uncertain, use 'unknown'.";
+            $prompt = "Analyze this meter image and return ONLY a JSON object with meter_reading , meter_type and reading_type. Example: {'meter_reading': '12345', 'meter_type': 'digital or analog' , 'reading_type': 'electricity or gas'}. If uncertain, use 'unknown'.";
     
             $response = Http::timeout(30)->post($this->apiUrl . $this->modelName . ':generateContent?key=' . $this->apiKey, [
                 'contents' => [

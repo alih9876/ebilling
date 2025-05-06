@@ -27,8 +27,10 @@ class MeterReadingController extends Controller
 
         // Apply filters if provided
         if ($request->has('monthYear')) {
-            [$month, $year] = explode(' ', $request->monthYear);
-            $query->where('month', $month)->where('year', $year);
+            [$monthName, $year] = explode(' ', $request->monthYear);
+            $monthNumber = Carbon::parse($monthName)->month;
+            
+            $query->where('month', $monthNumber)->where('year', $year);
         }
 
         if ($request->has('date')) {

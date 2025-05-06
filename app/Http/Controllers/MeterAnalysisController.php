@@ -26,18 +26,28 @@ class MeterAnalysisController extends Controller
 
         try {
             $image = $request->file('meter_image');
-            $path = $image->store('meter_images', 'public');
+            $imageName = time() . '_' . $image->getClientOriginalName();
+            $destinationPath = public_path('storage/meter_images');
 
-            Log::info("Image stored at: $path");
+            // Ensure directory exists
+            if (!file_exists($destinationPath)) {
+                mkdir($destinationPath, 0755, true);
+            }
 
-            $analysisResult = $this->geminiService->analyzeMeterImage($path);
+            $image->move($destinationPath, $imageName);
+
+            $imagePath = '/meter_images/' . $imageName;
+
+            Log::info("Image stored at: $imagePath");
+
+            $analysisResult = $this->geminiService->analyzeMeterImage($imagePath);
 
             if ($analysisResult) {
                 Log::info("Analysis successful", $analysisResult);
                 return response()->json($analysisResult);
             }
 
-            Log::error("Analysis failed for image: $path");
+            Log::error("Analysis failed for image: $imagePath");
             return response()->json([
                 'error' => 'Failed to analyze the meter image.',
                 'details' => 'Check server logs for more information'
