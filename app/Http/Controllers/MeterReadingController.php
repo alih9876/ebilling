@@ -8,6 +8,7 @@ use App\Models\MeterReading;
 use App\Traits\ApiStatusTrait;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\File;
 
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -574,8 +575,26 @@ class MeterReadingController extends Controller
             'year' => 'required|integer|min:2000',
         ]);
 
-        // Handle the image upload
-        $imagePath = $request->file('image')->store('meter_readings', 'public');
+        // Get the uploaded file
+        $image = $request->file('image');
+        
+        // Generate a unique filename
+        $imageName = time() . '_' . $image->getClientOriginalName();
+          // Set the path
+        $destinationPath = public_path('storage/meter_readings');
+          // Ensure the directory exists
+        if (!File::exists($destinationPath)) {
+            File::makeDirectory($destinationPath, 0755, true);
+        }
+        // Move the image to the destination path
+        $image->move($destinationPath, $imageName);
+
+        // Optional: Save the image path in the database
+        $imagePath = 'meter_readings/' . $imageName;
+
+       
+       
+        // $imagePath = $request->file('image')->store('meter_readings', 'public');
 
         $reading_type = $request->reading_type;
         if ($reading_type == null || $reading_type == 0) {
@@ -593,10 +612,21 @@ class MeterReadingController extends Controller
         ]);
 
 
-
+        $resultArray = [
+            'user_id' => $meterReading->user_id,
+            'house_id' => $meterReading->house_id,
+            'image' => asset('storage/' . $meterReading->image),
+            'month' => $meterReading->month,
+            'reading_type' => $meterReading->reading_type,
+            'reading_date_time' => $meterReading->reading_date_time,
+            'year' => $meterReading->year,
+            'created_at' => $meterReading->created_at,
+            'updated_at' => $meterReading->updated_at,
+            'id' => $meterReading->id,
+        ];
         return response()->json([
             'message' => 'Meter reading saved successfully.',
-            'data' => $meterReading,
+            'data' => $resultArray,
         ], 201);
     }
 
