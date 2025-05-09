@@ -154,19 +154,32 @@ class DashboardController extends Controller
                     return $this->error([], 'Error fetching meter readings:' . $e->getMessage());
                 }
 
-                // Fetch latest logs (no change as requested)
+                // Fetch latest logs with pagination (15 items per page)
                 try {
-                    $logs = LogEntry::orderBy('id', 'DESC')->get();
-                    if (!$logs->isEmpty()) {
+                    $logs = LogEntry::orderBy('id', 'DESC')->paginate(15);
+                    $logArray = [];
+                    if ($logs->isNotEmpty()) {
                         foreach ($logs as $log) {
                             $logArray[] = [
                                 'id' => $log->id,
                                 'job_name' => $log->job_name,
                                 'response' => $log->response,
                                 'status' => $log->status,
+
                             ];
                         }
                     }
+
+                    // Add pagination info to the result array
+                    $result_array['logs'] = $logArray;
+                    $result_array['logs_pagination'] = [
+                        'total' => $logs->total(),
+                        'per_page' => $logs->perPage(),
+                        'current_page' => $logs->currentPage(),
+                        'last_page' => $logs->lastPage(),
+                        'next_page_url' => $logs->nextPageUrl(),
+                        'prev_page_url' => $logs->previousPageUrl()
+                    ];
                 } catch (\Exception $e) {
                     Log::error('Error fetching logs: ' . $e->getMessage());
                     return $this->error([], 'Error fetching logs:' . $e->getMessage());
@@ -245,6 +258,14 @@ class DashboardController extends Controller
                     'totalRemainingMeterReadings' => $remainingReadingsCount,
                     'meterReadings' => $meterReadingArray,
                     'logs' => $logArray,
+                    'logs_pagination' => [  // Add pagination info here
+                        'total' => $logs->total(),
+                        'per_page' => $logs->perPage(),
+                        'current_page' => $logs->currentPage(),
+                        'last_page' => $logs->lastPage(),
+                        'next_page_url' => $logs->nextPageUrl(),
+                        'prev_page_url' => $logs->previousPageUrl()
+                    ],
                     'chartData' => $chartData,
                     'reading_type' => $readingType
                 ];
@@ -323,9 +344,10 @@ class DashboardController extends Controller
         $logs = LogEntry::whereMonth('created_at', $month)
             ->whereYear('created_at', $year)
             ->orderBy('id', 'DESC')
-            ->get();
+            ->paginate(15);
 
         // Format logs
+        $logArray = [];
         foreach ($logs as $log) {
             $logArray[] = [
                 'id' => $log->id,
@@ -334,6 +356,17 @@ class DashboardController extends Controller
                 'status' => $log->status,
             ];
         }
+
+        // Add to result array
+        $result_array['logs'] = $logArray;
+        $result_array['logs_pagination'] = [
+            'total' => $logs->total(),
+            'per_page' => $logs->perPage(),
+            'current_page' => $logs->currentPage(),
+            'last_page' => $logs->lastPage(),
+            'next_page_url' => $logs->nextPageUrl(),
+            'prev_page_url' => $logs->previousPageUrl()
+        ];
 
         // Process chart data
         // Process chart data by colonies (HMC - I and HMC - II)
@@ -425,6 +458,14 @@ class DashboardController extends Controller
             'totalReadings' => $totalReadings,
             'meterReadings' => $meterReadingArray,
             'logs' => $logArray,
+            'logs_pagination' => [  // Add pagination info here
+                'total' => $logs->total(),
+                'per_page' => $logs->perPage(),
+                'current_page' => $logs->currentPage(),
+                'last_page' => $logs->lastPage(),
+                'next_page_url' => $logs->nextPageUrl(),
+                'prev_page_url' => $logs->previousPageUrl()
+            ],
             'chartData' => $chartData,
         ];
 
