@@ -77,7 +77,6 @@ class MeterAnalysisController extends Controller
             try {
                 // Call the service directly instead of making an HTTP request
                 $analysisResult = $geminiService->analyzeMeterImage($reading->image);
-
                 if ($analysisResult && isset($analysisResult['meter_reading'])) {
                     $reading->gpt_reading = $analysisResult['meter_reading'];
                     $reading->gpt_sync = 1;
@@ -91,11 +90,11 @@ class MeterAnalysisController extends Controller
 
                     $processedCount++;
                 } else {
-                    LogEntry::create([
-                        'job_name' => 'meter_reading_gpt_sync',
-                        'response' => "Analysis failed for ID {$reading->id}: " . json_encode($analysisResult),
-                        'status' => 0
-                    ]);
+                    // LogEntry::create([
+                    //     'job_name' => 'meter_reading_gpt_sync',
+                    //     'response' => "Analysis failed for ID {$reading->id}: " . json_encode($analysisResult),
+                    //     'status' => 0
+                    // ]);
 
                     $failedCount++;
                 }
