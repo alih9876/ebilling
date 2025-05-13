@@ -226,7 +226,9 @@ class DashboardController extends Controller
                     'totalRemainingMeterReadings' => $remainingReadingsCount,
                     'meterReadings' => $meterReadingArray,
                     'chartData' => $chartData,
-                    'reading_type' => $readingType
+                    'reading_type' => $readingType,
+                    'currentMonth' => Carbon::now()->format('F'),
+                    'currentYear' => Carbon::now()->year,
                 ];
 
                 return response()->json($result_array);
@@ -391,6 +393,8 @@ class DashboardController extends Controller
             'totalReadings' => $totalReadings,
             'meterReadings' => $meterReadingArray,
             'chartData' => $chartData,
+            'currentMonth' => Carbon::now()->format('F'),
+            'currentYear' => Carbon::now()->year,
         ];
 
         return response()->json($result_array);
